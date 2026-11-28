@@ -911,7 +911,7 @@ def main() -> int:
             (bg / "audio" / "bgm").mkdir(parents=True)
             rate = 22050
             rng = np.random.default_rng(3)
-            n = rate * 30
+            n = rate * 20
             x = rng.normal(0, 0.02, n).astype("float32")
             beat = 0.5                                # 120 BPM, first beat at 0.4 s
             seg = np.arange(int(0.12 * rate)) / rate
@@ -922,7 +922,12 @@ def main() -> int:
                 strong = k % 4 == 0
                 x[t0:t0 + len(seg)] += (0.9 if strong else 0.5) * np.sin(2 * np.pi * (60 if strong else 90) * seg) * np.exp(-seg * 30)
             ogg = bg / "audio" / "bgm" / "Beat.ogg"
-            soundfile.write(str(ogg), np.column_stack([x, x]), rate, format="OGG", subtype="VORBIS")
+            # Written in 1-second pieces: one big soundfile.write() of 30 s overflowed the stack inside the
+            # Windows Vorbis encoder (a crash in the test's own song maker, not in the app).
+            stereo = np.column_stack([x, x])
+            with soundfile.SoundFile(str(ogg), "w", samplerate=rate, channels=2, format="OGG", subtype="VORBIS") as f:
+                for a in range(0, n, rate):
+                    f.write(stereo[a:a + rate])
             d = loop_editor_gui.open_loop_editor(ogg, "Beat", win, game=bg)
             assert d is not None, "the editor did not open"
             t0 = time.monotonic()

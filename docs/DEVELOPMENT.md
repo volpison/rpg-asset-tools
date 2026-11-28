@@ -87,6 +87,9 @@ through: open, rescan, table filter and sort, every Health tab, column fitting, 
 undo, and the process pool. It prints PASS/FAIL with timings. With `--project` it never moves or renames
 anything; it only writes the usual `.asset_tools/cache`. Run it twice: the second run shows the warm
 timings, because the first one pays for the operating system reading every file.
+The smoke test turns on `faulthandler`, so a crash inside Qt, numpy or a native library prints the Python line instead of
+vanishing. Lesson: one `soundfile.write()` of a 30 s Ogg overflowed the stack inside the Windows Vorbis encoder (the
+test's own song maker, not the app), so test songs longer than about 15 s are written in 1 s pieces.
 
 ## Performance lessons (things that cost real time before)
 
