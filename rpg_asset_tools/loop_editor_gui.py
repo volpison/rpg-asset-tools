@@ -783,6 +783,7 @@ class LoopEditorDialog(QDialog):
         self.spin_bpb.setValue(4)
         self.spin_bpb.setSuffix(" beats per bar")
         self.spin_bpb.valueChanged.connect(lambda _v: self._on_grid_fields())
+        self.spin_bpb.valueChanged.connect(lambda _v: self._bpmf is not None and self._bpmf.refresh())
         beat.addWidget(self.spin_bpb)
         self.cmb_gridsnap = QComboBox()
         self.cmb_gridsnap.addItems(["No snap to grid", "Snap to beat", "Snap to bar"])
@@ -1137,7 +1138,7 @@ class LoopEditorDialog(QDialog):
         if self._bpmf is not None:
             self._bpmf.close()
         self._bpmf = bpm_finder_gui.BpmFinderDialog(
-            self, self._audio.samples, self._audio.sample_rate, self._loop_part_now, self.spin_bpb.value(),
+            self, self._audio.samples, self._audio.sample_rate, self._loop_part_now, self.spin_bpb.value,
             self._use_bpm, self._heard_rate)
         self._bpmf.show()
         return self._bpmf

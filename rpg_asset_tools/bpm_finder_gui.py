@@ -62,7 +62,8 @@ class BpmFinderDialog(QDialog):
     """`use(bpm, offset)` is called when the user picks a tempo; offset is None to keep the first beat.
 
     `loop_part()` returns the loop's (start, end) *now* (or None when there is no loop), so a loop moved
-    after the window was opened is respected. `playback_rate()` is the speed the editor plays at (the tempo
+    after the window was opened is respected; `beats_per_bar()` is the editor's meter now (the first-beat
+    guess depends on it: when it changes, a detection made with the old one can only give its tempo). `playback_rate()` is the speed the editor plays at (the tempo
     the user hears when tapping is that times the song's tempo)."""
 
     def __init__(self, parent, samples, rate, loop_part, beats_per_bar, use, playback_rate=lambda: 1.0):
@@ -74,7 +75,8 @@ class BpmFinderDialog(QDialog):
         self._loop_part = loop_part       # a function: the loop's (start, end) now, or None when there is no loop
         self._playback_rate = playback_rate
         self._tap_rate = 1.0
-        self._bpb = beats_per_bar
+        self._bpb_now = beats_per_bar     # a function: the editor's beats per bar now
+        self._detected_bpb = None         # the meter the listed first beats were guessed for
         self._use = use
         self._job = None
         self.tempos = []
@@ -176,7 +178,8 @@ class BpmFinderDialog(QDialog):
         self.table.setRowCount(0)
         self.tempos = []
         self.status.setText("Listening... (a few seconds for a long song)")
-        self._job = _DetectJob(self._samples, self._rate, first, last, self._bpb)
+        self._detected_bpb = self._bpb_now()
+        self._job = _DetectJob(self._samples, self._rate, first, last, self._detected_bpb)
         self._job.done.connect(self._on_done)
         self._job.failed.connect(self._on_failed)
         self._job.start()
@@ -253,15 +256,26 @@ class BpmFinderDialog(QDialog):
             return None
         return self.tempos[rows[0].row()]
 
+    def meter_is_current(self) -> bool:
+        """False when the editor's beats per bar changed after the detection."""
+        return self._detected_bpb is None or self._detected_bpb == self._bpb_now()
+
+    def refresh(self) -> None:
+        """The editor's meter may have changed: update what can still be used."""
+        if self.tempos and not self.meter_is_current():
+            self.status.setText(f"The beats per bar changed (the first beats were guessed for {self._detected_bpb}). "
+                                "'Use tempo only' still works; press Detect again for new first beats.")
+        self._update_buttons()
+
     def _update_buttons(self) -> None:
         on = self.selected() is not None
-        self.btn_use.setEnabled(on)
+        self.btn_use.setEnabled(on and self.meter_is_current())
         self.btn_use_tempo.setEnabled(on)
         self.btn_use_tap.setEnabled(self.tapped_bpm is not None)
 
     def use_selected(self, with_offset: bool) -> bool:
         t = self.selected()
-        if t is None:
+        if t is None or (with_offset and not self.meter_is_current()):
             return False
         self._use(t.bpm, t.offset if with_offset else None)
         return True

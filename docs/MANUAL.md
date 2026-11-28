@@ -285,6 +285,8 @@ beat grid of the window (nothing is written to the audio file).
   or double, so the list offers those: use a row, turn on the metronome (it needs a beat grid, so use a row
   first) and, if it feels wrong, use another row. Which beat is "beat 1" is only a
   guess: if the bar lines are on the wrong beat, put the cursor on the right one and press *First beat = cursor*.
+  The guess uses the *beats per bar* box as it is when you press Detect; if you change it afterwards, the
+  listed first beats no longer fit and only **Use tempo only** stays available until you detect again.
   Ambient music, very short songs and songs whose tempo changes cannot be measured; then tap it or type it.
 * **Tap** the button in time with the music (click, or the space bar while the button has the focus). Three taps
   show a tempo and more taps make it steadier; a pause of two seconds starts again. If the song is playing at

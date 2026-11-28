@@ -961,6 +961,11 @@ def main() -> int:
             err = ((top.offset / rate - 0.4) + 1.0) % 2.0 - 1.0          # to the bar line, bars are 2 s
             assert abs(err) < 0.05, (top, err)
             assert dlg.selected() is top
+            d.spin_bpb.setValue(3)                    # another meter: the first-beat guess no longer fits
+            assert not dlg.btn_use.isEnabled() and dlg.btn_use_tempo.isEnabled(), "stale first beat still usable"
+            assert not dlg.use_selected(with_offset=True), "a first beat for 4 beats per bar was used for 3"
+            d.spin_bpb.setValue(4)
+            assert dlg.btn_use.isEnabled(), "back at 4 beats per bar the first beat is valid again"
             assert dlg.use_selected(with_offset=True)
             assert d.grid is not None and abs(d.grid.bpm - top.bpm) < 0.01 and d.grid.offset == top.offset, d.grid
             assert d.chk_grid.isChecked() and d.ed_bpm.text() == f"{top.bpm:g}", d.ed_bpm.text()
