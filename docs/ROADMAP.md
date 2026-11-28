@@ -20,8 +20,11 @@ the order can change, and each item becomes its own pull request. The *why* of f
    song as 16-bit would halve its memory but is not needed yet. Closing the window already frees everything.
 4. **BPM finder:** tap tempo and tempo detection from the audio (done: *BPM finder...* in the Tools box). Later: a
    grid per section for songs that change tempo.
-5. **Cheaper repaint:** a repaint of the zoomed wave takes about 15 ms. Draw the wave once into an image and only
-   redraw the cursor while playing.
+5. **Cheaper repaint:** done. The wave, grid, ruler and loop bar are painted once into an image; while playing only
+   the cursor lines are drawn on top of it.
+
+This finishes the loop editor's wrap-up list. Still open, and optional: a beat grid per section for songs that
+change tempo.
 
 ## 2. Reform the project to the house guidelines
 

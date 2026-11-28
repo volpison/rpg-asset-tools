@@ -93,6 +93,13 @@ test's own song maker, not the app), so test songs longer than about 15 s are wr
 
 ## Performance lessons (things that cost real time before)
 
+* **The loop editor's wave is a cached image.** `WaveformView.paintEvent` paints everything that does not move
+  (wave, grid, ruler, loop bar, seam marks) into a `QPixmap` (device-pixel-ratio aware) and only draws the hover
+  line, the play cursor and the seam view's cursor twin on top of it; `set_cursor` repaints just the two columns
+  the cursor touches. The picture is rebuilt when `_cache_key()` changes (size, pixel ratio, data identity, view,
+  loop, grid, editable, seam, message, palette, font). A property that affects the picture but is missing from
+  that key would show a stale wave, so the smoke step "loop editor cached wave painting" compares the cached
+  picture with a freshly painted one after every kind of change; add a line there when adding a property.
 * **Never use `QHeaderView.ResizeToContents` on the asset table.** Qt re-measures the whole column after
   every `setItem`; refilling a populated 5,000-row table froze the window for minutes. Use Interactive
   modes, `setRowCount(0)` then the new count, and one `resizeColumnToContents` after the fill.
