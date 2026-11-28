@@ -976,7 +976,25 @@ def main() -> int:
             d.discard_changes()
             same_as_fresh("loop reverted")
 
+            # only the columns of the old and the new cursor are repainted (not the whole widget): look at the
+            # area the paint events really ask for, after the queued events were processed
             v.fit()
+            pump(40)
+            v.set_cursor(rate)
+            pump(40)
+            prev = rate
+            for c in (rate + 997, rate * 3, rate * 3 + 500, None, rate * 2):
+                v.last_paint_rect = None
+                v.set_cursor(c)
+                pump(40)
+                r = v.last_paint_rect
+                assert r is not None, f"no repaint after moving the cursor to {c}"
+                assert r.width() < v.width(), f"moving the cursor repainted the whole widget ({r.width()} px)"
+                for where, frame in (("old", prev), ("new", c)):
+                    if frame is not None:
+                        x = int(v.x_of(frame))
+                        assert r.left() <= x <= r.right(), f"the repaint ({r.left()}..{r.right()}) misses the {where} cursor at {x}"
+                prev = c
             v.zoom(0.2)
             pump()
             runs = 40
@@ -995,7 +1013,7 @@ def main() -> int:
             assert v.base_paints == n, "the cursor-only repaints painted the wave again"
             assert cheap < full * 0.5, f"a cursor repaint ({cheap:.2f} ms) is not much cheaper than a full one ({full:.2f} ms)"
             d.close()
-            s.note = f"a moving cursor repaints in {cheap:.2f} ms instead of {full:.2f} ms; the cached picture equals a fresh one after open, cursor, zoom, scroll, loop, grid, seam view, resize and colours"
+            s.note = f"a moving cursor repaints in {cheap:.2f} ms instead of {full:.2f} ms and only its own columns; the cached picture equals a fresh one after open, cursor, zoom, scroll, loop, grid, seam view, resize and colours"
 
     with step("loop editor BPM finder") as s:
         import audiodecode

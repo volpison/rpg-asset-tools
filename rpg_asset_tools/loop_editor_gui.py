@@ -192,6 +192,7 @@ class WaveformView(QWidget):
         self._base = None                 # the painted wave, grid, ruler and loop bar, kept as an image
         self._base_key = None             # what that image was painted for
         self.base_paints = 0              # how many times it was painted (the tests count them)
+        self.last_paint_rect = None       # the area the last paint event asked for (the tests read it)
 
     # ----- data
     def release(self) -> None:
@@ -375,6 +376,7 @@ class WaveformView(QWidget):
                 pal.cacheKey(), self.font().key())
 
     def paintEvent(self, ev):
+        self.last_paint_rect = ev.rect()
         w, h = self.width(), self.height()
         if w <= 0 or h <= 0:
             return
