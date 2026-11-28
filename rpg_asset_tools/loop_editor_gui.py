@@ -20,8 +20,8 @@ import threading
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QTimer, Signal, Slot
-from PySide6.QtGui import QColor, QFont, QPainter, QPalette, QPen, QPolygonF
+from PySide6.QtCore import QObject, QPointF, QRect, QRectF, Qt, QTimer, Signal, Slot
+from PySide6.QtGui import QColor, QFont, QPainter, QPalette, QPen, QPixmap, QPolygonF
 from PySide6.QtMultimedia import QAudio, QAudioFormat, QAudioSink, QMediaDevices
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
@@ -189,6 +189,9 @@ class WaveformView(QWidget):
         self._drag = None                 # "start" / "end" while a marker is being dragged
         self._seam = False                # seam view: after the loop end, show the loop's beginning
         self._message = "Reading the sound..."
+        self._base = None                 # the painted wave, grid, ruler and loop bar, kept as an image
+        self._base_key = None             # what that image was painted for
+        self.base_paints = 0              # how many times it was painted (the tests count them)
 
     # ----- data
     def release(self) -> None:
@@ -196,6 +199,14 @@ class WaveformView(QWidget):
         self._pyr = None
         self._loop = None
         self._cursor = None
+        self._base = None
+        self._base_key = None
+        self.update()
+
+    def invalidate_cache(self) -> None:
+        """Paint the wave again at the next repaint (for the tests; normal changes are noticed by themselves)."""
+        self._base = None
+        self._base_key = None
         self.update()
 
     def set_grid(self, grid) -> None:
@@ -221,6 +232,7 @@ class WaveformView(QWidget):
 
     def set_audio(self, pyr, rate: int) -> None:
         self._pyr, self._rate = pyr, rate
+        self._base = None                                    # a new song: never reuse the old picture
         self._start, self._span = 0.0, float(max(pyr.frames, 1))
         self._cursor = None
         self.update()
@@ -233,9 +245,16 @@ class WaveformView(QWidget):
         self.update()
 
     def set_cursor(self, frame) -> None:
-        if frame != self._cursor:
-            self._cursor = frame
-            self.update()
+        if frame == self._cursor:
+            return
+        old, self._cursor = self._cursor, frame
+        if self.seam_view or self._pyr is None:
+            self.update()                                    # the cursor's twin is somewhere else too
+            return
+        for c in (old, frame):                               # only the two columns the cursor line touches
+            if c is not None:
+                x = int(self.x_of(c))
+                self.update(QRect(x - 3, 0, 7, self.height()))
 
     # ----- view
     def total(self) -> int:
@@ -347,19 +366,58 @@ class WaveformView(QWidget):
         ev.accept()
 
     # ----- painting
-    def paintEvent(self, ev):
-        p = QPainter(self)
+    def _cache_key(self, dpr: float):
+        """Everything the cached image depends on. Compared on every paint, so a change that is not
+        listed here would leave a stale picture: the smoke test compares cached and fresh paints."""
         pal = self.palette()
+        return (self.width(), self.height(), dpr, id(self._pyr), self._rate, self._start, self._span,
+                self._loop, self._grid, self._editable, self._seam, self._message,
+                pal.cacheKey(), self.font().key())
+
+    def paintEvent(self, ev):
         w, h = self.width(), self.height()
-        p.fillRect(self.rect(), pal.color(QPalette.ColorRole.Base))
+        if w <= 0 or h <= 0:
+            return
+        dpr = self.devicePixelRatioF()
+        key = self._cache_key(dpr)
+        if self._base is None or key != self._base_key:
+            pm = QPixmap(max(1, int(round(w * dpr))), max(1, int(round(h * dpr))))
+            pm.setDevicePixelRatio(dpr)
+            bp = QPainter(pm)
+            self._paint_base(bp, w, h)
+            bp.end()
+            self._base, self._base_key = pm, key
+            self.base_paints += 1
+        p = QPainter(self)
+        p.drawPixmap(0, 0, self._base)
+        if self._pyr is not None and self.total() > 0:
+            self._paint_cursors(p, w, h)
+        p.end()
+
+    def _paint_cursors(self, p, w, h):
+        """What moves while the song plays or the mouse moves: the hover line and the play cursor."""
+        if self._hover >= 0:
+            x = self._hover_x if self.seam_view else self.x_of(self._hover)
+            p.setPen(QPen(QColor(128, 128, 128, 160), 1))
+            p.drawLine(QPointF(x, _RULER_H), QPointF(x, h))
+        if self._cursor is not None:
+            x = self.x_of(self._cursor)
+            if -2 <= x <= w + 2:
+                p.setPen(QPen(_CURSOR_COLOR, 2))
+                p.drawLine(QPointF(x, 0), QPointF(x, h))
+        if self.seam_view:
+            self._paint_seam_cursor(p, w, h)
+
+    def _paint_base(self, p, w, h):
+        pal = self.palette()
+        p.fillRect(QRect(0, 0, w, h), pal.color(QPalette.ColorRole.Base))
         text_color = pal.color(QPalette.ColorRole.Text)
         small = QFont(self.font())
         small.setPointSizeF(max(7.0, small.pointSizeF() - 1))
         p.setFont(small)
         if self._pyr is None or self.total() == 0:
             p.setPen(text_color)
-            p.drawText(self.rect(), Qt.AlignCenter, self._message)
-            p.end()
+            p.drawText(QRect(0, 0, w, h), Qt.AlignCenter, self._message)
             return
         wave_top = _RULER_H + _BAR_H + 2
         wave_h = max(h - wave_top - 2, 10)
@@ -391,16 +449,6 @@ class WaveformView(QWidget):
         self._paint_loop_bar(p, w)
         if self.seam_view:
             self._paint_seam_marks(p, w, h)
-        if self._hover >= 0:
-            x = self._hover_x if self.seam_view else self.x_of(self._hover)
-            p.setPen(QPen(QColor(128, 128, 128, 160), 1))
-            p.drawLine(QPointF(x, _RULER_H), QPointF(x, h))
-        if self._cursor is not None:
-            x = self.x_of(self._cursor)
-            if -2 <= x <= w + 2:
-                p.setPen(QPen(_CURSOR_COLOR, 2))
-                p.drawLine(QPointF(x, 0), QPointF(x, h))
-        p.end()
 
     def _paint_loop_region(self, p, w, top, height):
         loop = self._loop
@@ -505,6 +553,10 @@ class WaveformView(QWidget):
         if 0 <= x_end <= w:
             p.setPen(QPen(QColor(255, 255, 255), 1, Qt.DashLine))
             p.drawLine(QPointF(x_end, _RULER_H + _BAR_H), QPointF(x_end, h))
+
+    def _paint_seam_cursor(self, p, w, h):
+        """The play cursor's twin after the jump (it moves, so it is not in the cached image)."""
+        loop = self._loop
         c = self._cursor                                     # the cursor also exists after the jump
         if c is not None and loop.start <= c < loop.end:
             ghost = loop.end + (c - loop.start)

@@ -10,6 +10,9 @@ All notable changes are listed here. The format follows
 - The "Play audio..." window is gone (its controls never worked for Ogg on Windows). The details panel has an **Open in external player...** button for every sound (BGM, BGS, ME, SE), next to **Loop editor...**, also in the right-click menu and on a double-click. It opens the file directly, with no confirmation question.
 - Loop editor layout: the controls are in boxes (*Play*, *View*, *Loop points*, *Tools*), the tools (Suggest loops, beat grid, bars) are apart from the player buttons, and *Revert* and *Save tags...* are at the lower right.
 
+### Changed
+- Loop editor: the wave, grid, ruler and loop bar are painted once into an image, and only the play cursor (and the hover line) is drawn on top of it while the song plays, so a moving cursor costs a small part of a full repaint. The picture is repainted by itself when the zoom, scroll, loop, grid, seam view, size or colours change.
+
 ### Fixed
 - Loop editor, very long songs: the waveform is now built in chunks (a long song no longer needs about 0.85 times its own size again as temporary memory), and *Suggest loops* compares a song longer than about 6 minutes in a coarser way, so its similarity matrix stays at 64 MB at most instead of growing with the square of the length (about 670 MB for 20 minutes). Measured on a 20-minute stereo song at 44.1 kHz, the whole search needs about 280 MB on top of the song itself (mostly its mono mix-down). The window says so when this happens; the suggested points are still refined to the exact sample.
 

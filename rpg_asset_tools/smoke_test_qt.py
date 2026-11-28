@@ -827,6 +827,7 @@ def main() -> int:
             d.view.set_cursor(d._head)
             t_paint = time.perf_counter()
             for _ in range(30):
+                d.view.invalidate_cache()                        # a full paint each time, not the cached image
                 d.view.repaint()
             per = (time.perf_counter() - t_paint) / 30 * 1000
             assert per < 60, f"a repaint of the zoomed seam view takes {per:.0f} ms"
@@ -896,6 +897,105 @@ def main() -> int:
                 note += " (playback not tested: no sound output device)"
             d.close()
             s.note = note
+
+    with step("loop editor cached wave painting") as s:
+        import audiodecode
+        missing = audiodecode.missing_dependencies()
+        if missing:
+            s.note = "SKIPPED: " + " and ".join(missing) + " not installed"
+        else:
+            import numpy as np
+            import soundfile
+            import beatgrid
+            import loop_editor_gui
+            from PySide6.QtGui import QColor, QPalette
+
+            cg = tmp / "cache_game"                   # never the user's own project
+            (cg / "audio" / "bgm").mkdir(parents=True)
+            rate = 22050
+            t = np.arange(rate * 8) / rate
+            wave = (0.4 * np.sin(2 * np.pi * 196 * t) * (0.5 + 0.5 * np.sin(2 * np.pi * 0.7 * t))).astype("float32")
+            ogg = cg / "audio" / "bgm" / "Cache.ogg"
+            soundfile.write(str(ogg), np.column_stack([wave, wave]), rate, format="OGG", subtype="VORBIS")
+            d = loop_editor_gui.open_loop_editor(ogg, "Cache", win, game=cg)
+            assert d is not None, "the editor did not open"
+            t0 = time.monotonic()
+            while not (d.ready or d.error):
+                APP.processEvents()
+                time.sleep(0.01)
+                assert time.monotonic() - t0 < 30, "decoding did not finish"
+            assert not d.error, d.error
+            v = d.view
+            d.show()
+            pump()
+
+            def same_as_fresh(label):
+                """The picture from the cache must equal one painted from scratch."""
+                a = v.grab().toImage()
+                v.invalidate_cache()
+                b = v.grab().toImage()
+                assert a == b, f"stale cached picture after: {label}"
+
+            same_as_fresh("opening")
+            v.set_cursor(rate)                        # moving the play cursor: no new base picture
+            v.repaint()
+            n = v.base_paints
+            for c in range(0, rate * 4, 997):
+                v.set_cursor(c)
+                v.repaint()
+            assert v.base_paints == n, f"the wave was painted again {v.base_paints - n} time(s) for a moving cursor"
+            same_as_fresh("moving the cursor")
+            n = v.base_paints                         # (the comparison above painted a fresh one itself)
+            v.zoom(0.3)
+            v.repaint()
+            assert v.base_paints == n + 1, "zooming must repaint the wave once"
+            same_as_fresh("zoom")
+            v.set_view(rate * 2, rate)
+            same_as_fresh("scroll")
+            assert d.set_loop_points(rate, rate * 5)
+            same_as_fresh("loop points")
+            d.set_grid(beatgrid.Grid(120.0, 0, 4), save=False)
+            d.chk_grid.setChecked(True)
+            same_as_fresh("beat grid")
+            d.set_grid(beatgrid.Grid(90.0, 1000, 3), save=False)
+            same_as_fresh("another beat grid")
+            d.chk_seamview.setChecked(True)
+            same_as_fresh("seam view")
+            v.set_cursor(rate * 2)                    # the seam view's cursor twin must follow the cursor
+            same_as_fresh("seam view cursor")
+            d.chk_seamview.setChecked(False)
+            d.resize(d.width() + 120, d.height() + 40)
+            pump()
+            same_as_fresh("resizing")
+            pal = QPalette(v.palette())
+            pal.setColor(QPalette.ColorRole.Base, QColor(30, 30, 40))
+            pal.setColor(QPalette.ColorRole.Text, QColor(230, 230, 230))
+            v.setPalette(pal)
+            pump()
+            same_as_fresh("another colour scheme")
+            d.discard_changes()
+            same_as_fresh("loop reverted")
+
+            v.fit()
+            v.zoom(0.2)
+            pump()
+            runs = 40
+            t1 = time.perf_counter()
+            for _ in range(runs):
+                v.invalidate_cache()
+                v.repaint()
+            full = (time.perf_counter() - t1) / runs * 1000
+            v.repaint()
+            n = v.base_paints
+            t1 = time.perf_counter()
+            for k in range(runs):
+                v.set_cursor(k * 500)
+                v.repaint()
+            cheap = (time.perf_counter() - t1) / runs * 1000
+            assert v.base_paints == n, "the cursor-only repaints painted the wave again"
+            assert cheap < full * 0.5, f"a cursor repaint ({cheap:.2f} ms) is not much cheaper than a full one ({full:.2f} ms)"
+            d.close()
+            s.note = f"a moving cursor repaints in {cheap:.2f} ms instead of {full:.2f} ms; the cached picture equals a fresh one after open, cursor, zoom, scroll, loop, grid, seam view, resize and colours"
 
     with step("loop editor BPM finder") as s:
         import audiodecode
