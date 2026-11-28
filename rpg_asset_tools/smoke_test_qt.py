@@ -964,8 +964,10 @@ def main() -> int:
             d.spin_bpb.setValue(3)                    # another meter: the first-beat guess no longer fits
             assert not dlg.btn_use.isEnabled() and dlg.btn_use_tempo.isEnabled(), "stale first beat still usable"
             assert not dlg.use_selected(with_offset=True), "a first beat for 4 beats per bar was used for 3"
+            assert "beats per bar changed" in dlg.status.text(), dlg.status.text()
             d.spin_bpb.setValue(4)
             assert dlg.btn_use.isEnabled(), "back at 4 beats per bar the first beat is valid again"
+            assert "beats per bar changed" not in dlg.status.text(), "the warning stayed after the meter was restored"
             assert dlg.use_selected(with_offset=True)
             assert d.grid is not None and abs(d.grid.bpm - top.bpm) < 0.01 and d.grid.offset == top.offset, d.grid
             assert d.chk_grid.isChecked() and d.ed_bpm.text() == f"{top.bpm:g}", d.ed_bpm.text()

@@ -203,9 +203,7 @@ class BpmFinderDialog(QDialog):
                 self.table.setItem(row, col, QTableWidgetItem(text))
         if self.tempos:
             self.table.selectRow(0)
-            self.status.setText("Best first. 'First beat' is a guess of where beat 1 of a bar falls: if the bar "
-                                "lines are on the wrong beat, move the cursor to the right place and press "
-                                "'First beat = cursor'. If the tempo feels twice or half as fast, pick that row.")
+            self._show_result_status()          # also says so when the meter changed during the search
         else:
             self.status.setText("No clear beat found. Very short songs, ambient music or a changing tempo cannot "
                                 "be measured. Try 'Only the loop part', tap the tempo, or type it.")
@@ -260,11 +258,19 @@ class BpmFinderDialog(QDialog):
         """False when the editor's beats per bar changed after the detection."""
         return self._detected_bpb is None or self._detected_bpb == self._bpb_now()
 
-    def refresh(self) -> None:
-        """The editor's meter may have changed: update what can still be used."""
-        if self.tempos and not self.meter_is_current():
+    def _show_result_status(self) -> None:
+        if not self.meter_is_current():
             self.status.setText(f"The beats per bar changed (the first beats were guessed for {self._detected_bpb}). "
                                 "'Use tempo only' still works; press Detect again for new first beats.")
+        else:
+            self.status.setText("Best first. 'First beat' is a guess of where beat 1 of a bar falls: if the bar "
+                                "lines are on the wrong beat, move the cursor to the right place and press "
+                                "'First beat = cursor'. If the tempo feels twice or half as fast, pick that row.")
+
+    def refresh(self) -> None:
+        """The editor's meter may have changed: update what can still be used."""
+        if self.tempos:
+            self._show_result_status()          # the warning also goes away when the meter is back
         self._update_buttons()
 
     def _update_buttons(self) -> None:
