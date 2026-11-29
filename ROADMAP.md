@@ -24,13 +24,7 @@ not programmers.
 
 ## Now
 
-**Reform the project to the house guidelines**, in three pull requests:
-
-1. Docs layout: a leaflet README, `docs/user-guide/`, `docs/technical/`, an index, a decision log, `CLAUDE.md`,
-   `CONVENTIONS.md` and the docs check. ✅
-2. Plumbing: a pull-request template, CI on Windows, version files and a release workflow. ✅
-3. Data formats: a `schema_version`, `file_type` and migrations for every file under `.asset_tools/`, and a page
-   describing them (`docs/technical/file-format.md`). *(this change)*
+Nothing is in progress. The next step is chosen from the list below.
 
 ## Next
 
@@ -43,6 +37,9 @@ not programmers.
 
 ## Done
 
+* ✅ Reform to the house guidelines: docs layout and index, decision log, `CLAUDE.md` and `CONVENTIONS.md`, pull-request
+  template, CI on Windows (unit tests with and without the optional audio libraries), version files and release
+  workflow, and versioned data files in `.asset_tools/` (see [File format](docs/technical/file-format.md)).
 * ✅ Loop editor: play, seam view, suggest loops, pan and pitch, memory for long songs, BPM finder, cached
   wave painting.
 * ✅ Switch and variable ID reassign: moved to rpg-story-adjuster.
