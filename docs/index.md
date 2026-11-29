@@ -23,6 +23,7 @@ Every page of the documentation. The docs check fails if a page is missing here.
 |---|---|
 | [Contributing](contributing.md) | How changes are made, what CI does, how a release is made and where the version lives |
 | [Architecture](technical/architecture.md) | How the code is organised, caches, the hang watchdog and rules for new code |
+| [File format](technical/file-format.md) | The files the tool keeps in `.asset_tools/`, their versions and the compatibility rules |
 | [Tests](technical/testing.md) | Unit tests, the real-window smoke test and performance lessons |
 | [Decision log](technical/decisions.md) | What was decided, and why |
 

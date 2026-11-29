@@ -18,3 +18,8 @@ Everything the tool creates lives in `<project>/.asset_tools/` (comments, colour
 history, backups, caches). **Delete or exclude that folder before you deploy / distribute the game.**
 Add `.asset_tools/` to `.gitignore` if you use Git.
 Files from the first version (`asset_comments.json`, `history.jsonl`, ...) are moved there automatically.
+
+When a new version of the tool changes how one of these files is stored, the first save copies the old file to
+`.asset_tools/format_backups/`. If one of the files is damaged, or was written by a newer version of the tool, the
+tool tells you when you open the project, leaves that file exactly as it is, and works without it; your notes,
+colours or keep flags in that file are not saved until you fix or remove it.

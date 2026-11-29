@@ -30,7 +30,7 @@ from asset_paths import (
     ASSET_ROOTS, UNUSED_DIR_NAME, affected_categories, dest_for,
     files_for, normalize_name,
 )
-from history import append_history, last_undoable
+from history import append_history, last_undoable, needs_newer_tool
 from jsonio import detect_writer, file_hash, read_text, write_json_atomic
 from refs import Ref, walk_refs
 import plugin_refs
@@ -624,6 +624,10 @@ def undo_last(game_folder: Path, log=print, annotations=None) -> bool:
     e = last_undoable(game)
     if not e:
         log("Nothing to undo.")
+        return False
+    if needs_newer_tool(e):
+        log("CANNOT UNDO: this operation was recorded by a newer version of this tool. "
+            "Update the tool to undo it; nothing was changed.")
         return False
 
     # Refuse if the data files changed since (e.g. edited in RPG Maker)

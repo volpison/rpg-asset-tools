@@ -32,7 +32,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterator
 
-from annotations import tool_dir
+import datafile
+from datafile import DataFileError, Format, legacy_step, tool_dir
 from asset_paths import ASSET_ROOTS
 from jsonio import detect_writer
 
@@ -155,33 +156,44 @@ def parse_header(text: str):
 # schema + user mapping
 # --------------------------------------------------------------------------
 
+USER_MAP = Format(USER_MAP_FILE, "rpg_asset_tools.plugin_params", 1, "params", dict,
+                  lambda v: isinstance(v, dict), "plugin parameter mappings",
+                  {0: legacy_step("params", dict)})      # 0 -> 1: the old "format": 1 marker is replaced
+
+
 def user_map_path(game_folder: Path) -> Path:
     return tool_dir(game_folder) / USER_MAP_FILE
 
 
-def load_user_map(game_folder: Path) -> dict[str, str]:
-    p = Path(game_folder) / ".asset_tools" / USER_MAP_FILE
-    if not p.is_file():
-        return {}
+def user_map_problem(game_folder: Path) -> str | None:
+    """A sentence for the user when plugin_params.json cannot be used, else None."""
     try:
-        data = json.loads(p.read_text(encoding="utf-8"))
-        raw = data.get("params", {}) if isinstance(data, dict) else {}
-        return {str(k): str(v) for k, v in raw.items() if str(v) in ASSET_ROOTS or str(v) in DB_TYPES}
-    except Exception:
-        return {}
+        datafile.read(game_folder, USER_MAP)
+    except DataFileError as e:
+        return str(e)
+    return None
+
+
+def load_user_map(game_folder: Path) -> dict[str, str]:
+    try:
+        raw = datafile.read(game_folder, USER_MAP)["params"]
+    except DataFileError:
+        return {}                                        # reported by user_map_problem()
+    return {str(k): str(v) for k, v in raw.items() if str(v) in ASSET_ROOTS or str(v) in DB_TYPES}
 
 
 def add_user_mappings(game_folder: Path, mappings: dict[str, str]) -> Path:
-    """Remember 'this plugin parameter holds a <category> name'."""
+    """Remember 'this plugin parameter holds a <category> name'.
+
+    Raises DataFileError (a sentence for the user) when the file is damaged or from a newer version.
+    Entries this version does not understand stay in the file.
+    """
     bad = [c for c in mappings.values() if c not in ASSET_ROOTS and c not in DB_TYPES]
     if bad:
         raise ValueError(f"unknown category: {bad[0]}")
-    p = user_map_path(game_folder)
-    current = load_user_map(game_folder)
-    current.update(mappings)
-    p.write_text(json.dumps({"format": 1, "params": dict(sorted(current.items()))},
-                            indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    return p
+    doc = datafile.read(game_folder, USER_MAP)
+    doc["params"] = dict(sorted({**doc["params"], **mappings}.items()))
+    return datafile.write(game_folder, USER_MAP, doc)
 
 
 _TEXTS: dict = {}          # path -> ((size, mtime_ns), text): plugin sources already read in this run
