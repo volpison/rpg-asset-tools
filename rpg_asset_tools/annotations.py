@@ -21,7 +21,9 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
-TOOL_DIR_NAME = ".asset_tools"
+import datafile
+from datafile import DataFileError, DataFileSaveError, Format, TOOL_DIR_NAME, legacy_step, tool_dir   # tool_dir is re-exported
+
 
 _LEGACY = {
     "asset_comments.json": "comments.json",
@@ -37,11 +39,15 @@ PRESET_COLORS = {
 }
 
 
-def tool_dir(game_folder: Path, create: bool = True) -> Path:
-    d = Path(game_folder) / TOOL_DIR_NAME
-    if create:
-        d.mkdir(parents=True, exist_ok=True)
-    return d
+# Migration 0 -> 1 (all three): the files had no marker or a plain "format": n. Entries are unchanged.
+_is_dict = lambda v: isinstance(v, dict)
+_is_list = lambda v: isinstance(v, list)
+COMMENTS = Format("comments.json", "rpg_asset_tools.comments", 1, "comments", dict, _is_dict, "notes",
+                  {0: legacy_step("comments", dict)})
+MARKS = Format("marks.json", "rpg_asset_tools.marks", 1, "marks", dict, _is_dict, "colours",
+               {0: legacy_step("marks", dict)})
+IGNORE = Format("ignore.json", "rpg_asset_tools.ignore", 1, "ignore", list, _is_list, "keep flags",
+                {0: legacy_step("ignore", list)})
 
 
 def migrate_legacy_files(game_folder: Path, log=None) -> None:
@@ -83,41 +89,50 @@ class Annotations:
     def __init__(self, game_folder: Path):
         self.game = Path(game_folder)
         migrate_legacy_files(self.game)
-        self.comments: dict = self._load("comments.json", "comments")
-        self.marks: dict = self._load("marks.json", "marks")
-        self.ignore: set = set(self._load_ignore())
+        self.problems: dict[str, str] = {}           # file name -> what is wrong with the file (no saving)
+        self.save_error = ""                         # the last save that failed and can be retried
+        self._docs: dict[str, dict] = {}
+        self.comments: dict = self._load(COMMENTS)
+        self.marks: dict = self._load(MARKS)
+        self.ignore: set = {str(x) for x in self._load(IGNORE)}
 
     # ---- io --------------------------------------------------------------
-    def _path(self, name: str) -> Path:
-        return tool_dir(self.game) / name
-
-    def _load(self, filename: str, field: str) -> dict:
-        p = tool_dir(self.game, create=False) / filename
-        if not p.is_file():
-            return {}
+    def _load(self, fmt: Format):
+        """The payload of one file. A file that cannot be used is reported in `problems` (one sentence
+        for the user), behaves as empty, and is never overwritten (datafile.write refuses it)."""
         try:
-            data = json.loads(p.read_text(encoding="utf-8"))
-        except Exception:
-            return {}
-        entries = data.get(field) if isinstance(data, dict) else None
-        return entries if isinstance(entries, dict) else {}
+            doc = datafile.read(self.game, fmt)
+        except DataFileError as e:
+            self.problems[fmt.file_name] = str(e)
+            doc = {fmt.key: fmt.empty()}
+        self._docs[fmt.file_name] = doc
+        return doc[fmt.key]
 
-    def _save(self, filename: str, field: str, entries: dict) -> None:
-        payload = {"format": 2, field: entries}
-        self._path(filename).write_text(
-            json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-
-    def _load_ignore(self) -> list:
-        p = tool_dir(self.game, create=False) / "ignore.json"
-        if not p.is_file():
-            return []
+    def _save(self, fmt: Format, payload) -> None:
+        if fmt.file_name in self.problems:
+            return                                   # the unusable file stays as it is
+        doc = self._docs[fmt.file_name]
+        doc[fmt.key] = payload
         try:
-            data = json.loads(p.read_text(encoding="utf-8"))
-        except Exception:
-            return []
-        if isinstance(data, dict):
-            data = data.get("ignore", [])
-        return [str(x) for x in data] if isinstance(data, list) else []
+            datafile.write(self.game, fmt, doc)
+            self.save_error = ""
+        except DataFileSaveError as e:               # the file is fine, writing failed: the next change retries
+            self.save_error = str(e)
+        except DataFileError as e:                   # the file became unusable: leave it alone from now on
+            self.problems[fmt.file_name] = str(e)
+            self.save_error = str(e)
+
+    def take_save_error(self) -> str:
+        """The message of a failed save (once), for the window to show; empty when all is well."""
+        msg, self.save_error = self.save_error, ""
+        return msg
+
+    @staticmethod
+    def _entry(old, field: str, value: str) -> dict:
+        """The record with one field replaced; fields this version does not know stay in it."""
+        entry = dict(old) if isinstance(old, dict) else {}
+        entry.update({field: value, "updated": _now()})
+        return entry
 
     # ---- comments --------------------------------------------------------
     def get_comment(self, category, name) -> str:
@@ -132,12 +147,12 @@ class Annotations:
         if text:
             if self.get_comment(category, name) == text:
                 return
-            self.comments[k] = {"text": text, "updated": _now()}
+            self.comments[k] = self._entry(self.comments.get(k), "text", text)
         elif k in self.comments:
             del self.comments[k]
         else:
             return
-        self._save("comments.json", "comments", self.comments)
+        self._save(COMMENTS, self.comments)
 
     # ---- colours ---------------------------------------------------------
     def get_color(self, category, name) -> str:
@@ -150,10 +165,10 @@ class Annotations:
         color = normalize_hex(color) or ""
         k = key_of(category, name)
         if color:
-            self.marks[k] = {"color": color, "updated": _now()}
+            self.marks[k] = self._entry(self.marks.get(k), "color", color)
         else:
             self.marks.pop(k, None)
-        self._save("marks.json", "marks", self.marks)
+        self._save(MARKS, self.marks)
 
     # ---- ignore ----------------------------------------------------------
     def is_ignored(self, category, name) -> bool:
@@ -180,9 +195,7 @@ class Annotations:
         self._save_ignore()
 
     def _save_ignore(self) -> None:
-        self._path("ignore.json").write_text(
-            json.dumps({"format": 1, "ignore": sorted(self.ignore)}, indent=2,
-                       ensure_ascii=False) + "\n", encoding="utf-8")
+        self._save(IGNORE, sorted(self.ignore))
 
     # ---- rename support --------------------------------------------------
     def migrate(self, category, old: str, new: str) -> None:
@@ -200,8 +213,8 @@ class Annotations:
             self.ignore.add(nk)
             changed["ignore"] = True
         if changed["comments"]:
-            self._save("comments.json", "comments", self.comments)
+            self._save(COMMENTS, self.comments)
         if changed["marks"]:
-            self._save("marks.json", "marks", self.marks)
+            self._save(MARKS, self.marks)
         if changed["ignore"]:
             self.set_ignored(category, new, True)

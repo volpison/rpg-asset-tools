@@ -7,6 +7,9 @@ All notable changes are listed here. The format follows
 ## [Unreleased]
 
 ### Changed
+- The files the tool keeps in `.asset_tools/` (notes, colours, keep flags, plugin mappings) now carry a version, so a future update can change them safely. Your data is unchanged; the first save after updating keeps a copy of the old file in `.asset_tools/format_backups/`.
+- A damaged `.asset_tools` file, or one saved by a newer version of the tool, is no longer silently replaced: the tool tells you when you open the project and leaves the file alone. (Before, a damaged notes file was overwritten with an empty one on the next save.)
+- Undo refuses an operation recorded by a newer version of the tool instead of guessing.
 - Documentation reorganised: the manual is now a set of short pages in `docs/user-guide/`, the developer guide is in `docs/technical/`, and `docs/index.md` lists every page. The README is a short leaflet. No program change.
 - The "Play audio..." window is gone (its controls never worked for Ogg on Windows). The details panel has an **Open in external player...** button for every sound (BGM, BGS, ME, SE), next to **Loop editor...**, also in the right-click menu and on a double-click. It opens the file directly, with no confirmation question.
 - Loop editor layout: the controls are in boxes (*Play*, *View*, *Loop points*, *Tools*), the tools (Suggest loops, beat grid, bars) are apart from the player buttons, and *Revert* and *Save tags...* are at the lower right.

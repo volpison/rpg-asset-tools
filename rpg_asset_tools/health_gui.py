@@ -503,10 +503,15 @@ class HealthDialog(QDialog):
         self._plugins_map(list(range(len(self.report.param_suggestions))))
 
     def _plugins_open_file(self):
-        from plugin_refs import user_map_path
+        from datafile import DataFileError, read, write
+        from plugin_refs import USER_MAP, user_map_path
         p = user_map_path(self.game)
         if not p.exists():
-            p.write_text('{\n  "format": 1,\n  "params": {}\n}\n', encoding="utf-8")
+            try:
+                write(self.game, USER_MAP, read(self.game, USER_MAP))      # a new, empty, versioned file
+            except DataFileError as e:
+                QMessageBox.warning(self, "Plugin mappings", str(e))
+                return
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(p)))
 
     # ------------------------------------------------------------- database

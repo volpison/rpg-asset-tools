@@ -40,7 +40,9 @@ from image_preview import (
     ImagePreviewDialog, ThumbnailLabel, is_image_path, resolve_preview_path,
 )
 from health import empty_report
-from plugin_refs import add_user_mappings
+from datafile import DataFileError
+from lint import rules_problem
+from plugin_refs import add_user_mappings, user_map_problem
 from health_gui import HealthDialog
 from usage_gui import UsageDialog
 from progress_gui import ProgressDialog
@@ -736,8 +738,18 @@ class MainWindow(QMainWindow):
         self.game = folder
         self.settings.setValue("last_project", str(folder))
         self.ann = Annotations(folder)
+        self._warn_unusable_files(folder)
         self.setWindowTitle(f"RPG Maker MZ - Asset Tools - {folder.name}")
         self.refresh()
+
+    def _warn_unusable_files(self, folder: Path):
+        """Say once, in plain words, when one of the tool's own files is damaged or from a newer version."""
+        problems = list(self.ann.problems.values()) if self.ann else []
+        problems += [p for p in (user_map_problem(folder), rules_problem(folder)) if p]
+        if problems:
+            QMessageBox.warning(
+                self, "Some of the tool's files cannot be used",
+                "\n\n".join(problems) + "\n\nThe files were not changed. The rest of the tool works as usual.")
 
     def refresh(self):
         if not self.game:
@@ -969,10 +981,18 @@ class MainWindow(QMainWindow):
         a = self._comment_target
         if a and self.ann and not self._loading_details:
             self.ann.set_comment(a["category"], a["name"], self.comment.toPlainText())
+            self._report_save_error()
+
+    def _report_save_error(self):
+        """Say so, once, when notes, colours or keep flags could not be written (the change stays in memory)."""
+        msg = self.ann.take_save_error() if self.ann else ""
+        if msg:
+            QMessageBox.warning(self, "Not saved", msg + "\n\nThe change is kept until you close the project.")
 
     def set_color(self, color: str):
         for a in self._selected():
             self.ann.set_color(a["category"], a["name"], color)
+        self._report_save_error()
         self.table.setUpdatesEnabled(False)
         try:
             for r in range(self.table.rowCount()):
@@ -989,6 +1009,7 @@ class MainWindow(QMainWindow):
     def toggle_keep(self, checked: bool):
         for a in self._selected():
             self.ann.set_ignored(a["category"], a["name"], checked)
+            self._report_save_error()
             a["ignored"] = checked
             if checked and a["base_status"] in ("unused", "possible"):
                 a["status"] = "ignored"
@@ -1124,7 +1145,11 @@ class MainWindow(QMainWindow):
         elif kind == "merge":
             self._run_merge(action[1])
         elif kind == "map_params":
-            add_user_mappings(self.game, action[1])
+            try:
+                add_user_mappings(self.game, action[1])
+            except DataFileError as e:
+                QMessageBox.warning(self, "Plugin mappings", str(e))
+                return
             self.statusBar().showMessage(
                 f"Stored {len(action[1])} plugin parameter mapping(s).", 8000)
             self.refresh()

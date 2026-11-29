@@ -76,6 +76,9 @@ window. If the UI thread stops for about 8 seconds, every thread's stack goes to
 
 ## Rules for new code
 
+* Anything the tool saves in `.asset_tools/` is a versioned document: use `datafile.py` (see
+  [File format](file-format.md)), add a migration and a test for every change, and a row to the version history.
+
 * New project-wide checks go through `health.SECTIONS` / `run_section`, so they run on demand and show up
   as a lazy tab.
 * Anything that changes the project goes through `rename_engine` (backup, files first then JSON, rollback,

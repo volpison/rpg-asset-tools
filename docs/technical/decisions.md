@@ -120,6 +120,19 @@ and gained "what it is not". The docs check is the template's Node script, copie
 for one small script is cheaper than a Python port that could drift from the template. Left out: renaming the
 `rpg_asset_tools/` folder or splitting it into packages (a pure move for its own pull request if ever wanted).
 
+**Versioned data files (2026-11-28).** One module, `datafile.py`, reads and writes every small document in
+`.asset_tools/` with the same envelope (`file_type`, `schema_version`, `min_reader_version`, data under one key),
+migrations n to n+1, kept unknown fields, a copy of the old file before the first upgraded save, and a refusal to
+overwrite a file that is damaged, foreign or newer. `gridstore.py` had this scheme already and stays as it is.
+Version 0 is the legacy shape (`"format": n`); the upgrade does not change the data. Behaviour change worth
+knowing: a damaged notes, colours or keep-flags file used to be replaced by an empty one on the next save; now it is
+left alone and reported. `rules.json` is edited by hand, so it is only read (never rewritten) and old files
+without markers stay valid. `history.jsonl` is versioned per line because it is append-only. The cache is not a
+promise and keeps its own version numbers. The backup folder is `format_backups/`, not inside `backups/`, because
+`backups/` is pruned to the newest 20. Left out: a migration framework with rollback (a backup copy is enough
+at this size), versioning the `backups/<id>/` folders (they hold the game's own files), a repair tool for damaged
+files (the message says what to do).
+
 **CI and releases (2026-11-28).** CI runs the unit tests on Windows twice, without and with numpy and soundfile, so the
 promise "the app works without the optional audio libraries" is tested and not only written. PySide6 is not
 installed in CI and the smoke test stays a manual step before a release: it needs a display and a Windows Vorbis

@@ -23,8 +23,13 @@ from pathlib import Path
 from annotations import tool_dir
 
 RULES_FILE = "rules.json"
+RULES_FILE_TYPE = "rpg_asset_tools.rules"
+RULES_VERSION = 1             # a hand-edited file: the tool writes it once and then only reads it
 
 DEFAULT_RULES = {
+    "file_type": RULES_FILE_TYPE,
+    "schema_version": RULES_VERSION,
+    "min_reader_version": 1,
     "_help": ("no_spaces / ascii_only / case_conflicts: true or false. max_length: 0 = off. "
               "categories: per category (picture, bgm, bgs, me, se, face, character, ...) "
               "give an optional prefix like \"se_\" and style: \"\" | \"lower\" | \"snake\" | \"pascal\". "
@@ -41,17 +46,46 @@ def rules_path(game_folder: Path) -> Path:
     return tool_dir(game_folder) / RULES_FILE
 
 
+def _read_rules(game_folder: Path) -> tuple[dict | None, str | None]:
+    """Read rules.json once: (the user's rules, None) when usable, (None, a sentence for the user) when not.
+
+    A missing file gives (None, None). The file is edited by hand, so the tool never rewrites it.
+    """
+    p = rules_path(game_folder)
+    if not p.is_file():
+        return None, None
+    try:
+        user = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return None, f"rules.json in .asset_tools cannot be read ({e}). The default naming rules are used."
+    if not isinstance(user, dict):
+        return None, "rules.json in .asset_tools is not a rules file. The default naming rules are used."
+    if user.get("file_type", RULES_FILE_TYPE) != RULES_FILE_TYPE:
+        return None, "rules.json in .asset_tools is not a naming rules file. The default naming rules are used."
+    if "min_reader_version" in user:
+        needs = user["min_reader_version"]
+        if isinstance(needs, bool) or not isinstance(needs, int) or needs < 1:
+            return None, ("rules.json in .asset_tools has an invalid min_reader_version. "
+                          "The default naming rules are used.")
+        if needs > RULES_VERSION:
+            return None, ("rules.json in .asset_tools was written by a newer version of this tool. "
+                          "The default naming rules are used; update the tool to use your file.")
+    return user, None
+
+
+def rules_problem(game_folder: Path) -> str | None:
+    """A sentence for the user when rules.json cannot be used (the default rules apply instead), else None."""
+    return _read_rules(game_folder)[1]
+
+
 def load_rules(game_folder: Path, create: bool = True) -> dict:
     """Defaults merged with the user's file. Writes the default file once so it can be edited."""
     p = rules_path(game_folder)
     rules = json.loads(json.dumps(DEFAULT_RULES))
     if p.is_file():
-        try:
-            user = json.loads(p.read_text(encoding="utf-8"))
-            if isinstance(user, dict):
-                rules.update({k: v for k, v in user.items() if k != "_help"})
-        except Exception:
-            pass
+        user, _problem = _read_rules(game_folder)
+        if user is not None:
+            rules.update({k: v for k, v in user.items() if k != "_help"})
     elif create:
         p.write_text(json.dumps(DEFAULT_RULES, indent=2) + "\n", encoding="utf-8")
     return rules
