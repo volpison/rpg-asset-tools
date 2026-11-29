@@ -119,3 +119,12 @@ developer guide became `docs/technical/` pages (architecture, tests, decisions).
 and gained "what it is not". The docs check is the template's Node script, copied as it is: a second language
 for one small script is cheaper than a Python port that could drift from the template. Left out: renaming the
 `rpg_asset_tools/` folder or splitting it into packages (a pure move for its own pull request if ever wanted).
+
+**CI and releases (2026-11-28).** CI runs the unit tests on Windows twice, without and with numpy and soundfile, so the
+promise "the app works without the optional audio libraries" is tested and not only written. PySide6 is not
+installed in CI and the smoke test stays a manual step before a release: it needs a display and a Windows Vorbis
+encoder behaves differently on a runner. The program had no version number in code; `rpg_asset_tools/version.py`
+now holds it (1.0.0, the last release in the changelog) and `scripts/version.mjs` keeps it equal to the tag. The
+release workflow makes a draft with no attached files, because the tool is run from source. Left out: building a
+Windows executable (a separate decision when someone wants it), Linux and macOS test jobs (only Windows is
+supported and tested).

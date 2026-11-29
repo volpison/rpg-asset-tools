@@ -1,0 +1,5 @@
+{
+  "files": [
+    { "file": "rpg_asset_tools/version.py", "kind": "regex", "pattern": "(__version__ = \")([^\"]+)(\")" }
+  ]
+}
