@@ -6,10 +6,6 @@ parameters, notes) is updated together with the file, and every change can be un
 
 ![Main window screenshot](screenshots/MainWindow.png)
 
-It also has a Health check with seven on-demand reports: duplicate files, naming problems, plugin
-parameters and plugin files, unused database entries (including switches and variables), unreachable maps
-and stray files in `data/`, and a deploy-size summary.
-
 Built for big projects: tested on a game with about 5,600 assets and 1.5 GB of data.
 
 > **Work on a copy the first time.** Every change can be undone and the app asks you to confirm you have a
@@ -17,23 +13,15 @@ Built for big projects: tested on a game with about 5,600 assets and 1.5 GB of d
 
 ## What it does
 
-- **Asset list** with a status per file: *OK*, *Missing*, *Unused*, *Possible*, *Engine*, *Kept*.
-- **Rename** one or many assets with a live preview of every file and data field that will change;
-  find/replace with regex, prefix/suffix, move to folder, paste a list from a spreadsheet, load a CSV.
-- **Move unused** assets into `_unused/` folders next to the originals, **merge duplicates**, and **undo** all of it.
-- **Plugins are real references**: parameters and commands declared `@type file` count as used and are
-  rewritten on rename. Includes support for Galv's Layer Graphics.
-- **Where is this used?** shows each reference as a path you can follow in the editor
-  (`Town (Map001) > event 3 'Guard' at (12, 8) > page 2 > line 5: Show Picture`).
-- **Health check**: Duplicates, Naming, Plugin params, Plugin files, Database, Maps, Deploy size.
-  Each tab runs only when you ask, so the window opens instantly.
-- **Loop editor** (optional, music in Ogg Vorbis): shows the waveform and the loop stored in the file's
-  `LOOPSTART` / `LOOPLENGTH` tags, plays it looping the way the game does, and lets you move the loop points (drag, or type samples /
-  seconds / minutes:seconds, with snap to zero crossings or to a beat grid) and save them back with a backup
-  and Undo. A BPM grid, a metronome and "loop = N bars" help to find musical loop points, and "Suggest loops" proposes loop points by finding where the song repeats.
+- Asset list with a status per file, and safe rename, merge and move with a preview and Undo.
+- Plugins count as real references, including Galv's Layer Graphics.
+- "Where is this used?" shows each reference as a path you can follow in the editor.
+- Health check with seven on-demand reports.
+- Loop editor for BGM and BGS (optional): waveform, looping playback, loop tags saved with a backup, BPM finder,
+  suggested loops, pan and pitch for listening.
 
-  ![Rename window screenshot](screenshots/Rename.png)
-  ![Health check window screenshot](screenshots/HealthCheck.png)
+![Rename window screenshot](screenshots/Rename.png)
+![Health check window screenshot](screenshots/HealthCheck.png)
 
 ## Requirements
 
@@ -62,30 +50,22 @@ Then choose your project folder (the one that contains `data/`, `img/` and `audi
 
 ## Safety
 
-- One backup per operation, in `<project>/.asset_tools/backups/`. Undo restores it, and refuses (with the
-  reason) if something else changed those files since, so work done in RPG Maker afterwards is never lost.
-- Files are moved first and JSON is written second; any failure rolls both back.
-- If any `data/*.json` cannot be parsed, moving and renaming are disabled, because references would be invisible.
-- It never deletes your assets: unused files are moved to an `_unused` folder. The only things it removes
-  are its own cache files, backups beyond the newest 20, and folders it has just emptied.
-- The app stores its own files in `<project>/.asset_tools/`. **Exclude that folder from your release build**
-  and from Git (`.asset_tools/` in your game's `.gitignore`).
+Every change makes a backup and can be undone; nothing is ever deleted (unused files move to `_unused/`). The app
+keeps its own files in `<project>/.asset_tools/`: leave that folder out of your release build and out of Git.
+Details in [Safety, backups and Undo](docs/user-guide/safety-and-undo.md).
 
 ## Limits
 
-The tool cannot see asset names that are built at run time (`"Pic" + n`), plugin parameters whose header
-does not declare `@type file` (until you map them), or third-party notetag conventions. Those assets show up
-as *Possible* or *Unused*. Check *Unused* once before moving and use *Keep* for anything it cannot know about.
-The full list is in the [manual](docs/MANUAL.md#what-it-cannot-see) and the
-[changelog](CHANGELOG.md).
+The tool cannot see asset names built at run time (`"Pic" + n`), plugin parameters not declared `@type file`
+(until you map them), or third-party notetag conventions. Those assets show up as *Possible* or *Unused*; use
+*Keep* for anything it cannot know about. See [what it cannot see](docs/user-guide/what-it-cannot-see.md).
 
 ## Documentation
 
-- [User manual](docs/MANUAL.md): every screen, every Health tab, plugin support, caches and troubleshooting.
-- [Developer guide](docs/DEVELOPMENT.md): code layout, running the tests, the real-window smoke test.
-- [Roadmap](docs/ROADMAP.md): what is planned next.
-- [RPG Story Adjuster](https://github.com/volpison/rpg-story-adjuster): the sibling project for event logic (readable events, switch/variable ID reassign). This app stays about assets.
-- [Changelog](CHANGELOG.md)
+All pages are listed in the [documentation index](docs/index.md). Start with the
+[user guide](docs/user-guide/getting-started.md), or see the [roadmap](ROADMAP.md) for what this tool is not and
+what comes next. The [changelog](CHANGELOG.md) lists what changed in each version. The sibling project
+[RPG Story Adjuster](https://github.com/volpison/rpg-story-adjuster) is for event logic.
 
 ## Tests
 
@@ -94,7 +74,7 @@ python -m unittest discover -s tests
 ```
 
 The unit tests need no Qt. To check the real window, run `python rpg_asset_tools/smoke_test_qt.py`
-(see the developer guide).
+(see [Tests](docs/technical/testing.md)).
 
 ## Reporting a bug
 
