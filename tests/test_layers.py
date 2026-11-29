@@ -54,16 +54,16 @@ def build(root: Path, plugin_status=True, with_plugin=True) -> Path:
         (game / "img/layers" / (n + ".png")).parent.mkdir(parents=True, exist_ok=True)
         (game / "img/layers" / (n + ".png")).write_bytes(png("layer/" + n))
     if with_plugin:
-        (game / "js/plugins/GALV_LayerGraphicsMZ.js").write_text(PLUGIN_HEADER)
+        (game / "js/plugins/GALV_LayerGraphicsMZ.js").write_text(PLUGIN_HEADER, encoding="utf-8")
         pj = game / "js/plugins.js"
-        text = pj.read_text()
+        text = pj.read_text(encoding="utf-8")
         start, end = text.find("["), text.rfind("]")
         data = json.loads(text[start:end + 1])
         data.append({"name": "GALV_LayerGraphicsMZ", "status": plugin_status, "description": "",
                      "parameters": {"fixPosition": "true"}})
-        pj.write_text(text[:start] + json.dumps(data) + text[end + 1:])
+        pj.write_text(text[:start] + json.dumps(data) + text[end + 1:], encoding="utf-8")
     mp = game / "data/Map001.json"
-    m = json.loads(mp.read_text())
+    m = json.loads(mp.read_text(encoding="utf-8"))
     m["note"] = NOTE
     cmds = m["events"][1]["pages"][0]["list"]
     cmds.insert(0, {"code": 357, "indent": 0, "parameters": [
@@ -75,7 +75,7 @@ def build(root: Path, plugin_status=True, with_plugin=True) -> Path:
     cmds.insert(2, {"code": 355, "indent": 0, "parameters": ["Galv.LG.bLayer(1,'battle1',2,0,200,0,0);"]})
     cmds.insert(3, {"code": 655, "indent": 0, "parameters": ["var b = ImageManager.loadLayerGraphic(\"scriptload\");"]})
     cmds.insert(4, {"code": 355, "indent": 0, "parameters": ["Galv.LG.bLayer(1);"]})   # removal: no graphic
-    mp.write_text(json.dumps(m, separators=(",", ":")) + "\n")
+    mp.write_text(json.dumps(m, separators=(",", ":")) + "\n", encoding="utf-8")
     return game
 
 
@@ -129,12 +129,12 @@ class LayerTests(unittest.TestCase):
                                     RenameItem("layer", "battle1", "bat2"),
                                     RenameItem("layer", "scriptload", "sl2")], False, lambda *_: None)
         self.assertTrue(ok)
-        m = json.loads((self.game / "data/Map001.json").read_text())
+        m = json.loads((self.game / "data/Map001.json").read_text(encoding="utf-8"))
         self.assertEqual(m["note"].replace("\r\n", "\n"),
                          "LAYER 1 forest 0 0 255 5 10 0 0\nsome text\nLAYER_S 2 mist 80 64 85 12 0.5 0.5 0\n"
                          "LAYER 3 Ghost 0 0 255 5 0 0 0")
         self.assertIn("\r\n", m["note"])                       # line endings preserved
-        text = (self.game / "data/Map001.json").read_text()
+        text = (self.game / "data/Map001.json").read_text(encoding="utf-8")
         self.assertIn('"graphic":"cl2"', text)
         self.assertIn("Galv.LG.bLayer(1,'bat2',2,0,200,0,0);", text)
         self.assertIn('loadLayerGraphic(\\"sl2\\")', text)
@@ -143,7 +143,7 @@ class LayerTests(unittest.TestCase):
         rows, _ = self.rows()
         self.assertEqual(rows[("layer", "forest")]["status"], "ok")
         undo_last(self.game, lambda *_: None)
-        self.assertIn("LAYER 1 trees", json.loads((self.game / "data/Map001.json").read_text())["note"])
+        self.assertIn("LAYER 1 trees", json.loads((self.game / "data/Map001.json").read_text(encoding="utf-8"))["note"])
         self.assertTrue((self.game / "img/layers/trees.png").is_file())
 
     def test_rename_to_a_name_with_a_space_is_refused_for_notes(self):

@@ -24,13 +24,13 @@ def header(*lines):
 def build(root: Path) -> Path:
     game = fixture.build(root)
     pl = game / "js/plugins"
-    (pl / "Enabled.js").write_text(header("@target MZ", "@plugindesc Menu layout"))
-    (pl / "Disabled.js").write_text(header("@target MZ"))
-    (pl / "DeadWeight.js").write_text(header("@target MZ", "@plugindesc never loaded"))
-    (pl / "BaseLib.js").write_text(header("@target MZ"))                            # not loaded...
-    (pl / "NeedsBase.js").write_text(header("@target MZ", "@base BaseLib"))          # ...but needed
-    (pl / "Caller.js").write_text(header("@target MZ", "@command go", "@arg x", "@type string"))
-    text = (game / "js/plugins.js").read_text()
+    (pl / "Enabled.js").write_text(header("@target MZ", "@plugindesc Menu layout"), encoding="utf-8")
+    (pl / "Disabled.js").write_text(header("@target MZ"), encoding="utf-8")
+    (pl / "DeadWeight.js").write_text(header("@target MZ", "@plugindesc never loaded"), encoding="utf-8")
+    (pl / "BaseLib.js").write_text(header("@target MZ"), encoding="utf-8")                            # not loaded...
+    (pl / "NeedsBase.js").write_text(header("@target MZ", "@base BaseLib"), encoding="utf-8")          # ...but needed
+    (pl / "Caller.js").write_text(header("@target MZ", "@command go", "@arg x", "@type string"), encoding="utf-8")
+    text = (game / "js/plugins.js").read_text(encoding="utf-8")
     start, end = text.find("["), text.rfind("]")
     data = json.loads(text[start:end + 1])
     data += [
@@ -40,12 +40,12 @@ def build(root: Path) -> Path:
         {"name": "Caller", "status": True, "description": "", "parameters": {}},
         {"name": "GoneEntry", "status": True, "description": "", "parameters": {}},   # no file
     ]
-    (game / "js/plugins.js").write_text(text[:start] + json.dumps(data) + text[end + 1:])
+    (game / "js/plugins.js").write_text(text[:start] + json.dumps(data) + text[end + 1:], encoding="utf-8")
     mp = game / "data/Map001.json"
-    m = json.loads(mp.read_text())
+    m = json.loads(mp.read_text(encoding="utf-8"))
     m["events"][1]["pages"][0]["list"].insert(0, {"code": 357, "indent": 0, "parameters": [
         "Caller", "go", "Go", {"x": "1"}]})
-    mp.write_text(json.dumps(m, separators=(",", ":")) + "\n")
+    mp.write_text(json.dumps(m, separators=(",", ":")) + "\n", encoding="utf-8")
     return game
 
 
@@ -118,7 +118,7 @@ class PluginFileTests(unittest.TestCase):
         self.assertFalse((self.game / "js/plugins/_unused").exists())
 
     def test_broken_plugins_js_reports_and_lists_nothing_risky(self):
-        (self.game / "js/plugins.js").write_text("var $plugins = [ {broken ;")
+        (self.game / "js/plugins.js").write_text("var $plugins = [ {broken ;", encoding="utf-8")
         res = pluginscan.scan_plugins(self.game, None)
         self.assertTrue(res.errors)
         self.assertEqual(res.rows, [])

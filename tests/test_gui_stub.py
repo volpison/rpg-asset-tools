@@ -154,7 +154,7 @@ class TestWindow(WindowBase):
         self.assertTrue((self.game / "img/pictures/Lonely.png").is_file())
 
     def test_parse_errors_block_move(self):
-        (self.game / "data/Items.json").write_text("{ broken")
+        (self.game / "data/Items.json").write_text("{ broken", encoding="utf-8")
         self.w.refresh()
         self.assertTrue(self.w.scan.errors)
         self.assertFalse(self.w.act_unused.enabled)
@@ -262,7 +262,7 @@ class TestHealthWindow(WindowBase):
         self.run_with(lambda d: d._dup_merge_all())
         self.assertTrue((self.game / "img/pictures/_unused/Pic1Copy.png").is_file())
         self.assertTrue((self.game / "audio/se/_unused/HitCopy.ogg").is_file())
-        self.assertNotIn("Pic1Copy", (self.game / "data/Map001.json").read_text())
+        self.assertNotIn("Pic1Copy", (self.game / "data/Map001.json").read_text(encoding="utf-8"))
         self.assertIn("merge", self.w.act_undo.text_)
         self.w.undo()
         self.assertTrue((self.game / "img/pictures/Pic1Copy.png").is_file())
@@ -286,10 +286,10 @@ class TestHealthWindow(WindowBase):
 
     def test_case_mismatch_fix_repoints_references(self):
         p = self.game / "data/Map001.json"
-        p.write_text(p.read_text().replace('"sub/Deep"', '"SUB/deep"'))
+        p.write_text(p.read_text(encoding="utf-8").replace('"sub/Deep"', '"SUB/deep"'), encoding="utf-8")
         self.w.refresh()
         self.run_with(lambda d: d._names_fix_all())
-        self.assertIn('"sub/Deep"', p.read_text())
+        self.assertIn('"sub/Deep"', p.read_text(encoding="utf-8"))
 
     def test_archive_unused_folders(self):
         self.w.move_unused()
@@ -341,14 +341,14 @@ class TestHealthWindow(WindowBase):
         d._fill_db()
         d.db_table.select_rows([0])
         d._db_toggle_keep()
-        self.assertIn("db:enemy:1", (self.game / ".asset_tools/ignore.json").read_text())
+        self.assertIn("db:enemy:1", (self.game / ".asset_tools/ignore.json").read_text(encoding="utf-8"))
         d.db_filter.setCurrentIndex(2)
         d._fill_db()
         self.assertIn(("Enemies", "Slime", "Kept (flagged)"), self._db_rows_shown(d))
         d.db_table.select_rows([next(i for i, x in enumerate(d._db_visible)
                                      if x.type == "enemy" and x.id == 1)])
         d._db_toggle_keep()                                   # second press removes the flag
-        self.assertNotIn("db:enemy:1", (self.game / ".asset_tools/ignore.json").read_text())
+        self.assertNotIn("db:enemy:1", (self.game / ".asset_tools/ignore.json").read_text(encoding="utf-8"))
 
     def test_database_export_csv(self):
         d = self.dialog()
@@ -453,15 +453,15 @@ class TestHealthWindow(WindowBase):
         d.map_table.select_rows([d._map_visible.index(r)])
         d._maps_toggle_keep()
         self.assertEqual(r.status, "kept")
-        self.assertIn("map:1", (self.game / ".asset_tools/ignore.json").read_text())
+        self.assertIn("map:1", (self.game / ".asset_tools/ignore.json").read_text(encoding="utf-8"))
         d.map_table.select_rows([d._map_visible.index(r)])
         d._maps_toggle_keep()
         self.assertEqual(r.status, before)
-        self.assertNotIn("map:1", (self.game / ".asset_tools/ignore.json").read_text())
+        self.assertNotIn("map:1", (self.game / ".asset_tools/ignore.json").read_text(encoding="utf-8"))
 
     # ---- Plugin files tab ----------------------------------------------
     def _add_dead_plugin(self):
-        (self.game / "js/plugins/DeadWeight.js").write_text("/*:\n * @target MZ\n */\n")
+        (self.game / "js/plugins/DeadWeight.js").write_text("/*:\n * @target MZ\n */\n", encoding="utf-8")
 
     def test_plugin_files_tab_and_move_through_window(self):
         self._add_dead_plugin()
@@ -495,7 +495,7 @@ class TestHealthWindow(WindowBase):
         row = next(i for i, r in enumerate(d._pf_visible) if r.name == "DeadWeight")
         d.pf_table.select_rows([row])
         d._pf_toggle_keep()
-        self.assertIn("plugin:DeadWeight", (self.game / ".asset_tools/ignore.json").read_text())
+        self.assertIn("plugin:DeadWeight", (self.game / ".asset_tools/ignore.json").read_text(encoding="utf-8"))
         d.pf_filter.setCurrentIndex(1)
         d._fill_plugin_files()
         self.assertTrue(any(r.name == "DeadWeight" and r.status == "kept" for r in d._pf_visible))
@@ -518,7 +518,7 @@ class TestHealthWindow(WindowBase):
         self.assertEqual((after["status"], after["ref_count"]), ("ok", 2))
         self.assertTrue((self.game / ".asset_tools/plugin_params.json").is_file())
         # and the ambiguous one was NOT mapped
-        self.assertNotIn("Loose.Face", (self.game / ".asset_tools/plugin_params.json").read_text())
+        self.assertNotIn("Loose.Face", (self.game / ".asset_tools/plugin_params.json").read_text(encoding="utf-8"))
 
     def test_plugins_ambiguous_only_does_nothing(self):
         d = self.dialog()
@@ -544,10 +544,10 @@ class TestHealthWindow(WindowBase):
             self.w.rename_selected()
         finally:
             gui.RenameDialog = orig
-        text = (self.game / "js/plugins.js").read_text()
+        text = (self.game / "js/plugins.js").read_text(encoding="utf-8")
         self.assertIn('"Sprite":"Sprite2"', text)
         self.w.undo()
-        self.assertIn('"Sprite":"LooseSprite"', (self.game / "js/plugins.js").read_text())
+        self.assertIn('"Sprite":"LooseSprite"', (self.game / "js/plugins.js").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

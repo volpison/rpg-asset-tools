@@ -19,7 +19,7 @@ def build(root: Path, dynamic: bool = False) -> Path:
         (root / d).mkdir(parents=True, exist_ok=True)
 
     def w(name, items):
-        (root / "data" / name).write_text(_list([None] + items))
+        (root / "data" / name).write_text(_list([None] + items), encoding="utf-8")
 
     w("Items.json", [
         {"id": 1, "name": "Potion", "effects": [], "animationId": 0},                  # shop
@@ -98,7 +98,7 @@ def build(root: Path, dynamic: bool = False) -> Path:
         "switches": [""] + [f"S{i}" for i in range(1, 11)] + ["", ""],
         "variables": [""] + [f"V{i}" for i in range(1, 8)] + [""],
         "partyMembers": [1], "testBattlers": [], "testTroopId": 0,
-        "gameTitle": "Fixture"}) + "\n")
+        "gameTitle": "Fixture"}) + "\n", encoding="utf-8")
 
     script = ("$gameParty.gainItem($dataItems[5], 1);\n"
               "$gameSwitches.setValue(8, true);\n"
@@ -130,8 +130,8 @@ def build(root: Path, dynamic: bool = False) -> Path:
             "list": cmds}
     m = {"data": [0, 0, 0], "encounterList": [{"troopId": 1, "weight": 10, "regionSet": []}],
          "events": [None, {"id": 1, "name": "EV", "note": "", "x": 12, "y": 8, "pages": [page]}]}
-    (root / "data/Map001.json").write_text(C(m) + "\n")
-    (root / "data/MapInfos.json").write_text(_list([None, {"id": 1, "name": "Town", "parentId": 0}]))
+    (root / "data/Map001.json").write_text(C(m) + "\n", encoding="utf-8")
+    (root / "data/MapInfos.json").write_text(_list([None, {"id": 1, "name": "Town", "parentId": 0}]), encoding="utf-8")
 
     (root / "js/plugins/DbPlug.js").write_text("""/*:
  * @target MZ
@@ -145,17 +145,17 @@ def build(root: Path, dynamic: bool = False) -> Path:
  * @arg item
  * @type item
  */
-""")
+""", encoding="utf-8")
     (root / "js/plugins/OffDb.js").write_text("""/*:
  * @param Sw
  * @type switch
  * @param Item
  * @type item
  */
-""")
+""", encoding="utf-8")
     plugins = [
         {"name": "DbPlug", "status": True, "description": "", "parameters": {"Sw": "7", "Item": "6", "Num": "12"}},
         {"name": "OffDb", "status": False, "description": "", "parameters": {"Sw": "10", "Item": "8"}},
     ]
-    (root / "js/plugins.js").write_text("var $plugins =\n" + _list(plugins).rstrip() + ";\n")
+    (root / "js/plugins.js").write_text("var $plugins =\n" + _list(plugins).rstrip() + ";\n", encoding="utf-8")
     return root
