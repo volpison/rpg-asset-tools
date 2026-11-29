@@ -577,7 +577,7 @@ class TestGridStore(unittest.TestCase):
         p.parent.mkdir(parents=True)
         p.write_text(json.dumps({"file_type": gridstore.FILE_TYPE, "schema_version": 1, "min_reader_version": 1,
                                  "future": {"x": 1},
-                                 "grids": {"audio/bgm/A.ogg": {"bpm": 100, "offset": 5, "note": "intro"}}}))
+                                 "grids": {"audio/bgm/A.ogg": {"bpm": 100, "offset": 5, "note": "intro"}}}), encoding="utf-8")
         gridstore.save_grid(self.tmp, "audio/bgm/A.ogg", beatgrid.Grid(110, 6, 4))
         data = json.loads(p.read_text(encoding="utf-8"))
         self.assertEqual(data["future"], {"x": 1})
@@ -590,18 +590,18 @@ class TestGridStore(unittest.TestCase):
         for text in ('{"file_type": "%s", "schema_version": 9, "min_reader_version": 9, "grids": {}}' % gridstore.FILE_TYPE,
                      "not json at all", '{"file_type": "other", "grids": {}}', "[]"):
             with self.subTest(text[:20]):
-                p.write_text(text)
+                p.write_text(text, encoding="utf-8")
                 with self.assertRaises(gridstore.GridStoreError):
                     gridstore.load_grid(self.tmp, "a")
                 with self.assertRaises(gridstore.GridStoreError):
                     gridstore.save_grid(self.tmp, "a", beatgrid.Grid(100, 0, 4))
-                self.assertEqual(p.read_text(), text)
+                self.assertEqual(p.read_text(encoding="utf-8"), text)
 
     def test_a_bad_entry_is_ignored(self):
         p = gridstore.store_path(self.tmp)
         p.parent.mkdir(parents=True)
         p.write_text(json.dumps({"file_type": gridstore.FILE_TYPE, "schema_version": 1, "grids": {
-            "a": {"bpm": "fast", "offset": 1}, "b": {"bpm": 1000, "offset": 0}, "c": 5}}))
+            "a": {"bpm": "fast", "offset": 1}, "b": {"bpm": 1000, "offset": 0}, "c": 5}}), encoding="utf-8")
         for key in "abc":
             self.assertIsNone(gridstore.load_grid(self.tmp, key))
 

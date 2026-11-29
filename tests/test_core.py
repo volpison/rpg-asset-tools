@@ -78,7 +78,7 @@ class TestScanner(Base):
         self.assertEqual(s[("character", "Actor1")], "ok")
 
     def test_broken_json_blocks_everything(self):
-        (self.game / "data/Items.json").write_text("{ nope")
+        (self.game / "data/Items.json").write_text("{ nope", encoding="utf-8")
         _, assets, scan = self.status()
         self.assertEqual(len(scan.errors), 1)
         plan = plan_rename(self.game, [RenameItem("picture", "Pic1", "Pic9")], scan)
@@ -240,9 +240,9 @@ class TestUndoAndOrphans(Base):
     def test_undo_refused_if_data_edited_afterwards(self):
         rename_many(self.game, [RenameItem("face", "Actor1", "Hero")], False, quiet)
         p = self.game / "data/Actors.json"
-        p.write_text(p.read_text().replace('"id":1', '"id":1,"x":1', 1))
+        p.write_text(p.read_text(encoding="utf-8").replace('"id":1', '"id":1,"x":1', 1), encoding="utf-8")
         self.assertFalse(undo_last(self.game, quiet))
-        self.assertIn('"Hero"', p.read_text())
+        self.assertIn('"Hero"', p.read_text(encoding="utf-8"))
 
     def test_move_orphans_only_true_orphans_and_undo(self):
         assets, scan = build_asset_index(self.game)
@@ -306,7 +306,7 @@ class TestBatchTools(unittest.TestCase):
     def test_legacy_json_mapping_file(self):
         import batch_tools as b
         p = Path(tempfile.mkdtemp()) / "m.json"
-        p.write_text('{"Old": "New"}')
+        p.write_text('{"Old": "New"}', encoding="utf-8")
         self.assertEqual(b.parse_mapping_file(p)[0], [("Old", "New")])
 
 
