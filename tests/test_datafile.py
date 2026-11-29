@@ -84,6 +84,91 @@ class ReadWrite(Base):
         self.assertEqual(data["extra"], [1])
 
 
+class Entries(Base):
+    def test_editing_a_record_keeps_the_fields_this_version_does_not_know(self):
+        put(self.game, "comments.json", {"format": 2, "comments": {"picture:A": {"text": "a", "mood": "happy"}}})
+        put(self.game, "marks.json", {"format": 2, "marks": {"picture:A": {"color": "#000000", "label": "x"}}})
+        ann = Annotations(self.game)
+        ann.set_comment("picture", "A", "changed")
+        ann.set_color("picture", "A", "#ffffff")
+        self.assertEqual(get(self.game, "comments.json")["comments"]["picture:A"]["mood"], "happy")
+        self.assertEqual(get(self.game, "comments.json")["comments"]["picture:A"]["text"], "changed")
+        self.assertEqual(get(self.game, "marks.json")["marks"]["picture:A"]["label"], "x")
+        ann.set_comment("picture", "A", "")                    # an explicit delete still deletes
+        self.assertNotIn("picture:A", get(self.game, "comments.json")["comments"])
+
+    def test_a_legacy_plain_string_record_becomes_a_record(self):
+        put(self.game, "comments.json", {"format": 1, "comments": {"picture:A": "old text"}})
+        ann = Annotations(self.game)
+        self.assertEqual(ann.get_comment("picture", "A"), "old text")
+        ann.set_comment("picture", "A", "new text")
+        self.assertEqual(get(self.game, "comments.json")["comments"]["picture:A"]["text"], "new text")
+
+
+class BadMarkers(Base):
+    def test_a_marker_that_is_present_but_not_a_whole_number_is_refused(self):
+        for field, value in (("schema_version", "next"), ("schema_version", None), ("schema_version", 1.5),
+                             ("schema_version", -1), ("schema_version", True),
+                             ("min_reader_version", "invalid"), ("min_reader_version", None),
+                             ("min_reader_version", 0), ("min_reader_version", 1e400)):
+            doc = {"file_type": "rpg_asset_tools.marks", "schema_version": 1, "min_reader_version": 1, "marks": {}}
+            doc[field] = value
+            text = json.dumps(doc).replace("Infinity", "1e400")
+            p = put(self.game, "marks.json", text)
+            before = p.read_bytes()
+            with self.assertRaises(DataFileError, msg=f"{field}={value!r}"):
+                datafile.read(self.game, MARKS)
+            ann = Annotations(self.game)
+            ann.set_color("picture", "A", "#ffffff")
+            self.assertEqual(p.read_bytes(), before, f"{field}={value!r} was overwritten")
+
+    def test_absent_markers_are_the_legacy_defaults(self):
+        put(self.game, "marks.json", {"marks": {"picture:A": {"color": "#000000"}}})
+        doc = datafile.read(self.game, MARKS)
+        self.assertEqual((doc["schema_version"], doc["min_reader_version"]), (1, 1))
+
+
+class SavingWhenTheFileChanged(Base):
+    def test_write_judges_the_file_on_disk_by_the_same_rules_as_read(self):
+        doc = datafile.read(self.game, COMMENTS)
+        p = put(self.game, "comments.json", {"file_type": "rpg_asset_tools.comments", "schema_version": 1,
+                                             "min_reader_version": 1, "comments": []})
+        before = p.read_bytes()
+        with self.assertRaises(DataFileError):
+            datafile.write(self.game, COMMENTS, doc)
+        self.assertEqual(p.read_bytes(), before)
+
+    def test_a_failed_write_is_retried_by_the_next_change(self):
+        ann = Annotations(self.game)
+        real, calls = datafile.os.replace, []
+
+        def locked(src, dst):
+            calls.append(1)
+            if len(calls) == 1:
+                raise PermissionError(13, "The file is in use")
+            return real(src, dst)
+        datafile.os.replace = locked
+        try:
+            ann.set_comment("picture", "A", "one")
+            self.assertIn("could not be saved", ann.take_save_error())
+            self.assertEqual(ann.problems, {})                       # not blocked for the session
+            ann.set_comment("picture", "B", "two")
+        finally:
+            datafile.os.replace = real
+        saved = get(self.game, "comments.json")["comments"]
+        self.assertEqual(sorted(saved), ["picture:A", "picture:B"])       # the first change was not lost
+        self.assertEqual(ann.take_save_error(), "")
+
+    def test_a_file_that_became_unusable_is_blocked_and_reported(self):
+        ann = Annotations(self.game)
+        ann.set_comment("picture", "A", "one")
+        p = put(self.game, "comments.json", "{ broken")
+        ann.set_comment("picture", "B", "two")
+        self.assertIn("comments.json", ann.problems)
+        self.assertIn("cannot be read", ann.take_save_error())
+        self.assertEqual(p.read_text(encoding="utf-8"), "{ broken")
+
+
 class Migrations(Base):
     def fmt(self):
         def one_to_two(doc):
@@ -213,6 +298,9 @@ class Rules(Base):
 
     def test_bad_files_fall_back_to_the_defaults_with_a_message(self):
         for content, word in (("{ nope", "cannot be read"),
+                              ({"min_reader_version": "unknown", "max_length": 3}, "invalid min_reader_version"),
+                              ('{"min_reader_version": null, "max_length": 3}', "invalid min_reader_version"),
+                              ('{"min_reader_version": 1e400, "max_length": 3}', "invalid min_reader_version"),
                               ({"file_type": "x.y", "max_length": 3}, "not a naming rules file"),
                               ({"min_reader_version": 7, "max_length": 3}, "newer version")):
             p = put(self.game, "rules.json", content)

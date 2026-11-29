@@ -53,7 +53,14 @@ forgets its grid.
 * **Refusing.** A file that cannot be parsed, has another `file_type`, has the wrong shape or needs a newer tool
   is never overwritten. The window says so once, when the project is opened ("Some of the tool's files cannot be
   used"), and the rest of the tool keeps working with that file treated as empty.
-* **Writing** goes through a temporary file and a rename, so a crash cannot leave half a file.
+  A marker that is present but not a whole number (`"schema_version": "next"`, `"min_reader_version": null`) makes
+  the file unusable; only an *absent* marker means "legacy" or "version 1". The same rules judge a file when it is
+  loaded and again just before it is replaced, so a file edited behind the tool's back is not overwritten either.
+* **Writing** goes through a temporary file and a rename, so a crash cannot leave half a file. A write that fails
+  while the file itself is fine (it is locked for a moment) is reported and retried by the next change; the
+  change stays in memory meanwhile.
+* **Entries keep their unknown fields** too: editing a note or colour changes `text` or `color` and `updated`
+  and leaves the rest of that record alone.
 * A new kind of document gets its own file, its own `file_type` and one data key.
 
 ## Version history

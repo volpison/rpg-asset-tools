@@ -47,6 +47,10 @@ class DataFileError(Exception):
     """A data file cannot be used. The text is meant for the user."""
 
 
+class DataFileSaveError(DataFileError):
+    """Writing failed (for example the file is locked right now) but the file on disk is fine: try again."""
+
+
 @dataclass(frozen=True)
 class Format:
     file_name: str                          # e.g. "comments.json"
@@ -86,13 +90,20 @@ def _parse(p: Path, fmt: Format) -> Any:
                        f"Your {fmt.label} are not saved until it is fixed or removed.") from e
 
 
-def _version_of(raw: Any) -> int:
-    if isinstance(raw, dict):
-        try:
-            return int(raw.get("schema_version", 0))
-        except (TypeError, ValueError):
-            return 0
-    return 0
+def _number(raw: dict, name: str, default: int, minimum: int, fmt: Format, p: Path) -> int:
+    """A whole-number marker. Absent: the default. Present but not a whole number: the file is refused."""
+    if name not in raw:
+        return default
+    v = raw[name]
+    if isinstance(v, bool) or not isinstance(v, int) or v < minimum:
+        raise _problem(fmt, p, f"has an invalid {name}",
+                       f"Your {fmt.label} are not saved until it is fixed or removed.")
+    return v
+
+
+def _version_of(raw: Any, fmt: Format, p: Path) -> int:
+    """The schema version of a parsed file: 0 (legacy) only when the marker is absent."""
+    return _number(raw, "schema_version", 0, 0, fmt, p) if isinstance(raw, dict) else 0
 
 
 def _check(raw: Any, fmt: Format, p: Path) -> None:
@@ -102,11 +113,7 @@ def _check(raw: Any, fmt: Format, p: Path) -> None:
         if ft is not None and ft != fmt.file_type:
             raise _problem(fmt, p, f"is not a {fmt.label} file",
                            f"Your {fmt.label} are not saved until it is fixed or removed.")
-        try:
-            needs = int(raw.get("min_reader_version", 1))
-        except (TypeError, ValueError):
-            needs = 1
-        if needs > fmt.version:
+        if _number(raw, "min_reader_version", 1, 1, fmt, p) > fmt.version:
             raise _problem(fmt, p, "was written by a newer version of this tool",
                            f"Update the tool to use your {fmt.label}; the file was left alone.")
     elif not isinstance(raw, list):
@@ -114,19 +121,16 @@ def _check(raw: Any, fmt: Format, p: Path) -> None:
                        f"Your {fmt.label} are not saved until it is fixed or removed.")
 
 
-def read(game_folder: Path, fmt: Format) -> dict:
-    """The document, migrated to this version in memory (the file is not touched).
+def _load_existing(p: Path, fmt: Format) -> tuple[dict, int]:
+    """Parse, check, migrate and validate a file that exists. Returns (document, version found on disk).
 
-    A missing file gives a new empty document. Raises DataFileError when the file is unusable.
+    The one routine behind both read and write, so a file is judged by the same rules when it is
+    loaded and when it is about to be replaced.
     """
-    p = path_of(game_folder, fmt)
-    if not p.is_file():
-        return {"file_type": fmt.file_type, "schema_version": fmt.version,
-                "min_reader_version": fmt.min_reader, fmt.key: fmt.empty()}
     raw = _parse(p, fmt)
     _check(raw, fmt, p)
     doc = {fmt.key: raw} if isinstance(raw, list) else dict(raw)      # a bare list is the oldest shape
-    v = _version_of(doc)
+    on_disk = v = _version_of(doc, fmt, p)
     while v < fmt.version:
         step = fmt.migrations.get(v)
         if step is None:
@@ -140,27 +144,42 @@ def read(game_folder: Path, fmt: Format) -> dict:
     if not fmt.valid(doc.get(fmt.key)):
         raise _problem(fmt, p, f"is damaged (the {fmt.key} part is not the expected shape)",
                        f"Your {fmt.label} are not saved until it is fixed or removed.")
-    return doc
+    return doc, on_disk
+
+
+def read(game_folder: Path, fmt: Format) -> dict:
+    """The document, migrated to this version in memory (the file is not touched).
+
+    A missing file gives a new empty document. Raises DataFileError when the file is unusable.
+    """
+    p = path_of(game_folder, fmt)
+    if not p.is_file():
+        return {"file_type": fmt.file_type, "schema_version": fmt.version,
+                "min_reader_version": fmt.min_reader, fmt.key: fmt.empty()}
+    return _load_existing(p, fmt)[0]
 
 
 def write(game_folder: Path, fmt: Format, doc: dict) -> Path:
-    """Save the document. Refuses to overwrite a file that is unusable or newer (DataFileError)."""
+    """Save the document.
+
+    Raises DataFileError when the file on disk is unusable or newer (it is then left alone), and its
+    subclass DataFileSaveError when only the writing failed (worth trying again later).
+    """
     p = path_of(game_folder, fmt, create=True)
     if p.is_file():
-        raw = _parse(p, fmt)
-        _check(raw, fmt, p)
-        if _version_of(raw) < fmt.version:
-            _backup_old(game_folder, p, _version_of(raw))
+        _, on_disk = _load_existing(p, fmt)
+        if on_disk < fmt.version:
+            _backup_old(game_folder, p, on_disk)
     out = {"file_type": fmt.file_type,
-           "schema_version": max(_version_of(doc), fmt.version),
-           "min_reader_version": max(int(doc.get("min_reader_version", 1)), fmt.min_reader)}
+           "schema_version": max(_version_of(doc, fmt, p), fmt.version),
+           "min_reader_version": max(_number(doc, "min_reader_version", 1, 1, fmt, p), fmt.min_reader)}
     out.update({k: v for k, v in doc.items() if k not in out})
     tmp = p.with_name(p.name + ".tmp_rpgat")
     try:
         tmp.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         os.replace(tmp, p)
     except OSError as e:
-        raise DataFileError(f"{p.name} could not be saved: {e.strerror or e}") from e
+        raise DataFileSaveError(f"{p.name} could not be saved: {e.strerror or e}") from e
     return p
 
 
@@ -174,5 +193,5 @@ def _backup_old(game_folder: Path, p: Path, version: int) -> None:
         d.mkdir(parents=True, exist_ok=True)
         shutil.copy2(p, dst)
     except OSError as e:
-        raise DataFileError(f"A backup of {p.name} could not be made ({e.strerror or e}), so it was not "
-                            "changed.") from e
+        raise DataFileSaveError(f"A backup of {p.name} could not be made ({e.strerror or e}), so it was not "
+                                "changed.") from e

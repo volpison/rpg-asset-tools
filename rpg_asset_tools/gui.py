@@ -981,10 +981,18 @@ class MainWindow(QMainWindow):
         a = self._comment_target
         if a and self.ann and not self._loading_details:
             self.ann.set_comment(a["category"], a["name"], self.comment.toPlainText())
+            self._report_save_error()
+
+    def _report_save_error(self):
+        """Say so, once, when notes, colours or keep flags could not be written (the change stays in memory)."""
+        msg = self.ann.take_save_error() if self.ann else ""
+        if msg:
+            QMessageBox.warning(self, "Not saved", msg + "\n\nThe change is kept until you close the project.")
 
     def set_color(self, color: str):
         for a in self._selected():
             self.ann.set_color(a["category"], a["name"], color)
+        self._report_save_error()
         self.table.setUpdatesEnabled(False)
         try:
             for r in range(self.table.rowCount()):
@@ -1001,6 +1009,7 @@ class MainWindow(QMainWindow):
     def toggle_keep(self, checked: bool):
         for a in self._selected():
             self.ann.set_ignored(a["category"], a["name"], checked)
+            self._report_save_error()
             a["ignored"] = checked
             if checked and a["base_status"] in ("unused", "possible"):
                 a["status"] = "ignored"

@@ -3,7 +3,7 @@
 **"Some of the tool's files cannot be used."** One of the files in `.asset_tools/` (notes, colours, keep flags,
 plugin mappings or naming rules) is damaged, or was saved by a newer version of the tool. The message names the
 file. Nothing was changed. Update the tool if it says "newer version"; otherwise open the file in a text editor and
-fix it, or move it away (the tool then starts a new one). Older copies are in `.asset_tools/format_backups/`.
+fix it, or move it away (the tool then starts a new one). Then close the project and open it again; until then the tool keeps leaving that file alone. Older copies are in `.asset_tools/format_backups/`.
 
 **The app will not start.** Run `check_dependencies.bat` (Windows) or `python check_env.py`. It tells you
 whether Python is too old, PySide6 is missing, or app files are incomplete. A very new Python version may

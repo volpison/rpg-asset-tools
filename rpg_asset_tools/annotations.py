@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import datafile
-from datafile import DataFileError, Format, TOOL_DIR_NAME, legacy_step, tool_dir   # tool_dir is re-exported
+from datafile import DataFileError, DataFileSaveError, Format, TOOL_DIR_NAME, legacy_step, tool_dir   # tool_dir is re-exported
 
 
 _LEGACY = {
@@ -89,7 +89,8 @@ class Annotations:
     def __init__(self, game_folder: Path):
         self.game = Path(game_folder)
         migrate_legacy_files(self.game)
-        self.problems: dict[str, str] = {}           # file name -> what is wrong (shown to the user)
+        self.problems: dict[str, str] = {}           # file name -> what is wrong with the file (no saving)
+        self.save_error = ""                         # the last save that failed and can be retried
         self._docs: dict[str, dict] = {}
         self.comments: dict = self._load(COMMENTS)
         self.marks: dict = self._load(MARKS)
@@ -114,8 +115,24 @@ class Annotations:
         doc[fmt.key] = payload
         try:
             datafile.write(self.game, fmt, doc)
-        except DataFileError as e:
+            self.save_error = ""
+        except DataFileSaveError as e:               # the file is fine, writing failed: the next change retries
+            self.save_error = str(e)
+        except DataFileError as e:                   # the file became unusable: leave it alone from now on
             self.problems[fmt.file_name] = str(e)
+            self.save_error = str(e)
+
+    def take_save_error(self) -> str:
+        """The message of a failed save (once), for the window to show; empty when all is well."""
+        msg, self.save_error = self.save_error, ""
+        return msg
+
+    @staticmethod
+    def _entry(old, field: str, value: str) -> dict:
+        """The record with one field replaced; fields this version does not know stay in it."""
+        entry = dict(old) if isinstance(old, dict) else {}
+        entry.update({field: value, "updated": _now()})
+        return entry
 
     # ---- comments --------------------------------------------------------
     def get_comment(self, category, name) -> str:
@@ -130,7 +147,7 @@ class Annotations:
         if text:
             if self.get_comment(category, name) == text:
                 return
-            self.comments[k] = {"text": text, "updated": _now()}
+            self.comments[k] = self._entry(self.comments.get(k), "text", text)
         elif k in self.comments:
             del self.comments[k]
         else:
@@ -148,7 +165,7 @@ class Annotations:
         color = normalize_hex(color) or ""
         k = key_of(category, name)
         if color:
-            self.marks[k] = {"color": color, "updated": _now()}
+            self.marks[k] = self._entry(self.marks.get(k), "color", color)
         else:
             self.marks.pop(k, None)
         self._save(MARKS, self.marks)
