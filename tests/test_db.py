@@ -148,7 +148,7 @@ class DbScanTests(unittest.TestCase):
         self.assertFalse(any("Sw" in p or "Item" in p for p in sc.plugin_candidates))
 
     def test_corrupt_file_reported_not_crashing(self):
-        (self.game / "data/Items.json").write_text("{not json")
+        (self.game / "data/Items.json").write_text("{not json", encoding="utf-8")
         scan = dbscan.scan_database(self.game)
         self.assertTrue(any("Items.json" in e for e in scan.errors))
 
@@ -160,9 +160,9 @@ class DbScanTests(unittest.TestCase):
 
     def test_malformed_command_is_skipped(self):
         p = self.game / "data/Map001.json"
-        m = json.loads(p.read_text())
+        m = json.loads(p.read_text(encoding="utf-8"))
         m["events"][1]["pages"][0]["list"].append({"code": 111, "parameters": []})
-        p.write_text(json.dumps(m))
+        p.write_text(json.dumps(m), encoding="utf-8")
         _scan, rows = statuses(self.game)
         self.assertEqual(rows[("item", 1)].status, "used")
 

@@ -129,7 +129,7 @@ class TestLint(Base):
 
     def test_case_mismatch_is_detected_and_fixable(self):
         p = self.game / "data/Map001.json"
-        p.write_text(p.read_text().replace('"sub/Deep"', '"SUB/deep"'))
+        p.write_text(p.read_text(encoding="utf-8").replace('"sub/Deep"', '"SUB/deep"'), encoding="utf-8")
         iss = self.issues()
         i = iss[("picture", "SUB/deep")]
         self.assertTrue(i.repoint)
@@ -178,11 +178,11 @@ class TestLint(Base):
         self.assertTrue((self.game / ".asset_tools/rules.json").is_file())
         self.assertTrue(r["no_spaces"])
         (self.game / ".asset_tools/rules.json").write_text(
-            json.dumps({"no_spaces": False, "categories": {"se": {"prefix": "x_"}}}))
+            json.dumps({"no_spaces": False, "categories": {"se": {"prefix": "x_"}}}), encoding="utf-8")
         r = lint.load_rules(self.game)
         self.assertFalse(r["no_spaces"])
         self.assertTrue(r["ascii_only"])                      # default kept
-        (self.game / ".asset_tools/rules.json").write_text("{ broken")
+        (self.game / ".asset_tools/rules.json").write_text("{ broken", encoding="utf-8")
         self.assertTrue(lint.load_rules(self.game)["no_spaces"])   # bad file -> defaults
 
 

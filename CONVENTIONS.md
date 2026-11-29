@@ -45,7 +45,7 @@ Treat the file format as a promise to users: a file saved today must open next y
 - **CI is the referee.** Tests, type check and build run on the platforms users really have. A path bug that failed only on Windows shows why. Do not merge on red.
 - **Pure moves and behaviour changes go in separate pull requests.** A refactor that changes nothing is easy to review; a mixed one is not.
 - Commit messages say what and why in plain words.
-- **Releases are one command** that changes the version everywhere, plus a CI check that the tag matches. See `docs/contributing.md`.
+- **Releases are one command** that changes the version everywhere, plus a CI check that the tag matches. See [Contributing](docs/contributing.md).
 - Keep secrets, personal e-mail addresses and local paths out of the repository, its history and its docs.
 
 ## 5. For non-technical users

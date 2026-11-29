@@ -58,7 +58,7 @@ class CacheTests(unittest.TestCase):
     def test_changed_file_is_rescanned(self):
         scanner.scan_project(self.game)
         mp = self.game / "data/Map001.json"
-        mp.write_text(mp.read_text().replace('"Pic1"', '"Lonely"'))
+        mp.write_text(mp.read_text(encoding="utf-8").replace('"Pic1"', '"Lonely"'), encoding="utf-8")
         sc = scanner.scan_project(self.game)
         names = {r.name for r in sc.refs if r.file == "Map001.json"}
         self.assertIn("Lonely", names)
@@ -68,26 +68,26 @@ class CacheTests(unittest.TestCase):
         scanner.scan_project(self.game)
         before = filecache.fingerprint(self.game)
         (self.game / "js/plugins/GfxPlug.js").write_text(
-            (self.game / "js/plugins/GfxPlug.js").read_text() + "\n// edited\n")
+            (self.game / "js/plugins/GfxPlug.js").read_text(encoding="utf-8") + "\n// edited\n", encoding="utf-8")
         self.assertNotEqual(before, filecache.fingerprint(self.game))
-        (self.game / ".asset_tools/plugin_params.json").write_text('{"params": {}}')
+        (self.game / ".asset_tools/plugin_params.json").write_text('{"params": {}}', encoding="utf-8")
         self.assertNotEqual(before, filecache.fingerprint(self.game))
 
     def test_corrupt_or_foreign_cache_files_are_ignored(self):
         scanner.scan_project(self.game)
         for p in (self.game / ".asset_tools/cache").glob("*.json"):
-            p.write_text("{not json")
+            p.write_text("{not json", encoding="utf-8")
         fresh = scanner.scan_project(self.game, use_cache=False)
         self.assertEqual(_sig(scanner.scan_project(self.game)), _sig(fresh))
         for p in (self.game / ".asset_tools/cache").glob("*.json"):
-            p.write_text(json.dumps({"v": 999, "fp": "x", "sig": [0, 0], "data": {"refs": [], "mentions": []}}))
+            p.write_text(json.dumps({"v": 999, "fp": "x", "sig": [0, 0], "data": {"refs": [], "mentions": []}}), encoding="utf-8")
         self.assertEqual(_sig(scanner.scan_project(self.game)), _sig(fresh))
 
     def test_errors_are_never_cached(self):
-        (self.game / "data/Broken.json").write_text("{oops")
+        (self.game / "data/Broken.json").write_text("{oops", encoding="utf-8")
         a = scanner.scan_project(self.game)
         self.assertTrue(any("Broken.json" in e for e in a.errors))
-        (self.game / "data/Broken.json").write_text("{}")
+        (self.game / "data/Broken.json").write_text("{}", encoding="utf-8")
         b = scanner.scan_project(self.game)
         self.assertFalse(any("Broken.json" in e for e in b.errors))
 
@@ -259,7 +259,7 @@ class TestFileFacts(unittest.TestCase):
         import deploy
         assets = self._assets()
         (self.game / ".asset_tools/cache").mkdir(parents=True, exist_ok=True)
-        (self.game / ".asset_tools/cache/filefacts.json").write_text("{ nope")
+        (self.game / ".asset_tools/cache/filefacts.json").write_text("{ nope", encoding="utf-8")
         rep = deploy.build_deploy_report(self.game, assets)
         self.assertGreater(rep.total_bytes, 0)
 
@@ -277,7 +277,7 @@ class TestWarmPathSpeedups(unittest.TestCase):
         for d in ("_unused", "unused"):
             (self.game / f"img/pictures/{d}").mkdir()
             (self.game / f"img/pictures/{d}/Hidden.png").write_bytes(fixture._png(d))
-        (self.game / "img/pictures/sub/Deep.txt").write_text("not an image")
+        (self.game / "img/pictures/sub/Deep.txt").write_text("not an image", encoding="utf-8")
         got = asset_paths.list_disk_assets(self.game)
         self.assertIn(("picture", "sub/Deep"), got)
         self.assertNotIn(("picture", "_unused/Hidden"), got)
@@ -311,7 +311,7 @@ class TestSmallFileStore(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.f = self.tmp / "d.json"
-        self.f.write_text("{}")
+        self.f.write_text("{}", encoding="utf-8")
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -333,12 +333,12 @@ class TestSmallFileStore(unittest.TestCase):
         sig = filecache.signature(self.f)
         c.put("map", "d.json", sig, {"n": 1})
         c.flush()
-        self.f.write_text("{ }")
+        self.f.write_text("{ }", encoding="utf-8")
         import os
         os.utime(self.f, ns=(5, 5))
         self.assertIsNone(filecache.FileCache(self.tmp).get("map", "d.json", filecache.signature(self.f)))
         (self.tmp / "js").mkdir()
-        (self.tmp / "js/plugins.js").write_text("var $plugins=[];")      # fingerprint input
+        (self.tmp / "js/plugins.js").write_text("var $plugins=[];", encoding="utf-8")      # fingerprint input
         self.assertIsNone(filecache.FileCache(self.tmp).get("map", "d.json", sig))
 
     def test_deleted_files_are_forgotten_and_corrupt_store_ignored(self):
@@ -352,9 +352,9 @@ class TestSmallFileStore(unittest.TestCase):
         c2._small_dirty.add("map")
         c2.flush()
         import json
-        raw = json.loads((self.tmp / ".asset_tools/cache/small__map.json").read_text())
+        raw = json.loads((self.tmp / ".asset_tools/cache/small__map.json").read_text(encoding="utf-8"))
         self.assertEqual(list(raw["e"]), ["d.json"])
-        (self.tmp / ".asset_tools/cache/small__map.json").write_text("{ nope")
+        (self.tmp / ".asset_tools/cache/small__map.json").write_text("{ nope", encoding="utf-8")
         self.assertIsNone(filecache.FileCache(self.tmp).get("map", "d.json", sig))
 
     def test_scan_results_identical_with_small_store(self):
@@ -419,5 +419,5 @@ class TestPluginTexts(unittest.TestCase):
     def test_changed_file_is_read_again(self):
         self.pr.plugin_texts(self.tmp)
         p = self.pdir / "A.js"
-        p.write_text(p.read_text() + "\n// edited", encoding="utf-8")
+        p.write_text(p.read_text(encoding="utf-8") + "\n// edited", encoding="utf-8")
         self.assertIn("// edited", self.pr.plugin_texts(self.tmp)["A"])

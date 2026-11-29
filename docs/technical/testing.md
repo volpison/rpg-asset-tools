@@ -53,3 +53,13 @@ test's own song maker, not the app), so test songs longer than about 15 s are wr
   of the OS file cache. Compare only warm runs.
 * **Measure before optimising.** Several guesses about the slow part were wrong; the hang log and the
   smoke-test timings are what found the real causes.
+
+## What CI checks
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`:
+
+* **docs:** the Node tests of the scripts, `node scripts/check-docs.mjs` (links, heading links, index) and `node scripts/version.mjs check` (every version file says the same).
+* **test (Windows, without audio libraries):** `python -m unittest discover -s tests` with only the standard library, which proves the app's logic does not need numpy or soundfile. Tests that need them are skipped.
+* **test (Windows, with audio libraries):** the same, after `pip install numpy soundfile`, so the loop editor's tests run.
+
+CI does not install PySide6 and does not run the smoke test. Run `python rpg_asset_tools/smoke_test_qt.py` by hand when a change touches the window, and say in the pull request whether you did.

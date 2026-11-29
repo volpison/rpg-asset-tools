@@ -134,7 +134,7 @@ class TestScan(Base):
         self.assertEqual(s[("picture", "Plugged")]["status"], "missing")
 
     def test_broken_plugins_js_blocks_and_falls_back(self):
-        (self.game / "js/plugins.js").write_text("var $plugins = [ {broken ;")
+        (self.game / "js/plugins.js").write_text("var $plugins = [ {broken ;", encoding="utf-8")
         s, scan = self.index()
         self.assertTrue(scan.plugins_js_error)
         self.assertTrue(any("plugins.js" in e for e in scan.errors))
@@ -151,18 +151,18 @@ class TestScan(Base):
 class TestFileArrays(Base):
     def test_file_array_parameter(self):
         (self.game / "js/plugins/ListPlug.js").write_text(
-            "/*:\n * @param Imgs\n * @type file[]\n * @dir img/pictures/\n */\n")
+            "/*:\n * @param Imgs\n * @type file[]\n * @dir img/pictures/\n */\n", encoding="utf-8")
         p = self.game / "js/plugins.js"
         entry = {"name": "ListPlug", "status": True, "description": "",
                  "parameters": {"Imgs": json.dumps(["Lonely", "Mentioned"], separators=(",", ":"))}}
-        t = p.read_text()
-        p.write_text(t[:t.rindex("\n]")] + ",\n" + json.dumps(entry, separators=(",", ":")) + t[t.rindex("\n]"):])
+        t = p.read_text(encoding="utf-8")
+        p.write_text(t[:t.rindex("\n]")] + ",\n" + json.dumps(entry, separators=(",", ":")) + t[t.rindex("\n]"):], encoding="utf-8")
         assets, _ = build_asset_index(self.game)
         st = {(a["category"], a["name"]): a["status"] for a in assets}
         self.assertEqual(st[("picture", "Lonely")], "ok")           # was "unused" before
         ok, plan = rename_many(self.game, [RenameItem("picture", "Lonely", "Alone")], False, quiet)
         self.assertTrue(ok, plan.problems())
-        entries = {e["name"]: e for e in json.loads(p.read_text()[p.read_text().index("["):p.read_text().rindex("]") + 1])}
+        entries = {e["name"]: e for e in json.loads(p.read_text(encoding="utf-8")[p.read_text(encoding="utf-8").index("["):p.read_text(encoding="utf-8").rindex("]") + 1])}
         self.assertEqual(json.loads(entries["ListPlug"]["parameters"]["Imgs"]), ["Alone", "Mentioned"])
 
 
@@ -202,7 +202,7 @@ class TestRename(Base):
     def test_plugin_command_argument_rewritten_in_map(self):
         ok, _ = self.rename(("picture", "PlugCmd", "Cmd2"))
         self.assertTrue(ok)
-        text = (self.game / "data/Map001.json").read_text()
+        text = (self.game / "data/Map001.json").read_text(encoding="utf-8")
         self.assertIn('"pic":"Cmd2"', text)
         self.assertNotIn("PlugCmd", text)
 
@@ -251,7 +251,7 @@ class TestRename(Base):
     def test_undo_refused_if_plugins_js_edited_afterwards(self):
         self.rename(("picture", "Plugged", "A"))
         p = self.game / "js/plugins.js"
-        p.write_text(p.read_text() + "// edited in the Plugin Manager\n")
+        p.write_text(p.read_text(encoding="utf-8") + "// edited in the Plugin Manager\n", encoding="utf-8")
         self.assertFalse(undo_last(self.game, quiet))
 
     def test_warning_only_for_undeclared_mentions(self):
@@ -264,7 +264,7 @@ class TestRename(Base):
         (self.game / "img/pictures/PlugDup.png").write_bytes(
             (self.game / "img/pictures/Plugged.png").read_bytes())
         p = self.game / "js/plugins.js"
-        p.write_text(p.read_text().replace('"BgPic":"Plugged"', '"BgPic":"PlugDup"'))
+        p.write_text(p.read_text(encoding="utf-8").replace('"BgPic":"Plugged"', '"BgPic":"PlugDup"'), encoding="utf-8")
         ok, plan = merge_assets(self.game, [("picture", "PlugDup", "Plugged")], False, quiet)
         self.assertTrue(ok, plan.problems())
         self.assertEqual(self.plugin_entries()["GfxPlug"]["parameters"]["BgPic"], "Plugged")
@@ -302,7 +302,7 @@ class TestUserMappingAndSuggestions(Base):
                                False, quiet)
         self.assertTrue(ok, plan.problems())
         self.assertEqual(self.plugin_entries()["Loose"]["parameters"]["Sprite"], "Sprite2")
-        self.assertIn('"img":"Sprite2"', (self.game / "data/Map001.json").read_text())
+        self.assertIn('"img":"Sprite2"', (self.game / "data/Map001.json").read_text(encoding="utf-8"))
 
     def test_mapping_file_roundtrip_and_validation(self):
         p = pr.add_user_mappings(self.game, {"A.b": "se"})
@@ -310,15 +310,15 @@ class TestUserMappingAndSuggestions(Base):
         self.assertEqual(pr.load_user_map(self.game), {"A.b": "se", "C.d": "picture"})
         with self.assertRaises(ValueError):
             pr.add_user_mappings(self.game, {"A.b": "nonsense"})
-        p.write_text("{ broken")
+        p.write_text("{ broken", encoding="utf-8")
         self.assertEqual(pr.load_user_map(self.game), {})            # bad file -> ignored
 
     def test_mapping_inside_encoded_json_of_an_untyped_parameter(self):
         entries = self.plugin_entries()
         p = self.game / "js/plugins.js"
         enc = json.dumps({"slots": [json.dumps({"img": "Lonely"})]}, separators=(",", ":"))
-        text = p.read_text().replace('"flag":"true"', '"flag":' + json.dumps(enc))
-        p.write_text(text)
+        text = p.read_text(encoding="utf-8").replace('"flag":"true"', '"flag":' + json.dumps(enc))
+        p.write_text(text, encoding="utf-8")
         pr.add_user_mappings(self.game, {"X.flag.slots.img": "picture"})
         s, _ = self.index()
         self.assertEqual(s[("picture", "Lonely")]["status"], "ok")

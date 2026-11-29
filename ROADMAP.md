@@ -27,8 +27,8 @@ not programmers.
 **Reform the project to the house guidelines**, in three pull requests:
 
 1. Docs layout: a leaflet README, `docs/user-guide/`, `docs/technical/`, an index, a decision log, `CLAUDE.md`,
-   `CONVENTIONS.md` and the docs check. *(this change)*
-2. Plumbing: a pull-request template, CI on Windows, version files and a release workflow.
+   `CONVENTIONS.md` and the docs check. ✅
+2. Plumbing: a pull-request template, CI on Windows, version files and a release workflow. *(this change)*
 3. Data formats: a `schema_version`, `file_type` and migrations for every file under `.asset_tools/`, and a page
    describing them (`docs/technical/file-format.md`).
 
